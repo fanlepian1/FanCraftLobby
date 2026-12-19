@@ -1,0 +1,26 @@
+config-version: 1
+# 主菜单通过 /menu、NPC、快捷栏打开。可用 fcl reload 重载。
+main: fcl:menu/main
+menus:
+  fcl:menu/main:
+    title: "<dark_aqua>FanCraft <dark_gray>· 大厅菜单"
+    rows: 3
+    timeout-seconds: 60
+    layout:
+      - "         "
+      - "  S V H  "
+      - "    X    "
+    icons:
+      S: {item: fcl:item/servers, click: fcl:action/servers}
+      V: {item: fcl:item/visibility, click: fcl:action/visibility}
+      H: {item: fcl:item/home, click: fcl:action/home}
+      X: {item: fcl:item/close, click: fcl:action/close}
+  fcl:menu/servers:
+    title: "<dark_aqua>选择子服"
+    type: hopper
+    slots:
+      "0": {item: fcl:item/back, click: fcl:action/back}
+      "1": {item: fcl:item/last, click: fcl:action/last}
+      "2": {item: fcl:item/survival, click: fcl:action/survival}
+      "3": {item: fcl:item/fabric, click: fcl:action/fabric}
+      "4": {item: fcl:item/close, click: fcl:action/close}

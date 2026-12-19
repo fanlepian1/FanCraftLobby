@@ -1,0 +1,16 @@
+.gradle/
+**/build/
+cache/
+*.hprof
+hs_err_pid*.log
+replay_pid*.log
+.idea/
+**/logs/
+*.db
+*.db-wal
+*.db-shm
+*.secret
+*.xdb
+.env
+.env.*
+/AGENTS.md

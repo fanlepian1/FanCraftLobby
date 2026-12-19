@@ -1,0 +1,3 @@
+config-version: 1
+# 首次默认可见范围 all、hidden 或 admins，重启生效。玩家切换结果按 UUID 保存。
+default: all

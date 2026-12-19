@@ -1,0 +1,9 @@
+config-version: 1
+# 公共全息文字每秒按变化刷新。仅允许公共数据。位置是第一行中心。
+holograms:
+  fcl:hologram/welcome:
+    position: [8.5, 68.4, 11.5]
+    lines:
+      - "<gradient:#fbc77e:#f6efff><bold>FanCraft</bold></gradient>"
+      - "<white>大厅在线 <aqua>%server_online%<gray> / %server_max%"
+      - "<yellow>点击向导打开菜单"

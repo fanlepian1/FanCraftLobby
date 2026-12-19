@@ -1,0 +1,19 @@
+config-version: 1
+# 原生静态实体。距离为格，冷却用 ms 或 s。可绑定 left、right、shift-left、shift-right、click。
+npcs:
+  fcl:npc/guide:
+    type: mannequin
+    # 可选 skin: {name: "玩家名"}，或 uuid，或配对的 textures 和 signature。
+    name: "<gold>大厅向导"
+    position: [8.5, 65, 11.5, 180, 0]
+    distance: 5
+    cooldown: 350ms
+    right: fcl:action/main
+    left: fcl:action/main
+  fcl:npc/travel:
+    type: villager
+    name: "<aqua>旅行商人"
+    position: [12.5, 65, 9.5, 90, 0]
+    distance: 4
+    cooldown: 350ms
+    click: fcl:action/servers

@@ -1,0 +1,7 @@
+config-version: 1
+# SQLite 单写队列容量，整数 128～8192。默认 512，重启生效。
+queue-size: 512
+# 在线时长增量落盘间隔，整秒 5～600。默认 30，重启生效。
+checkpoint-seconds: 30
+# 停服排空等待上限，整秒 5～120。默认 15，重启生效。
+shutdown-seconds: 15

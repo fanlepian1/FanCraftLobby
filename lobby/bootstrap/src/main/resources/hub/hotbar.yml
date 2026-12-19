@@ -1,0 +1,7 @@
+config-version: 1
+# 槽位 1～9 或 offhand，带引号。默认选中 1。仅绑定的物品会按当前模板补发。
+selected: 1
+slots:
+  "1": fcl:item/navigator
+  "5": fcl:item/visibility
+  "9": fcl:item/home

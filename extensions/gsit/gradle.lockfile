@@ -1,0 +1,23 @@
+# This is a Gradle generated file for dependency locking.
+# Manual edits can break the build and are not advised.
+# This file is expected to be part of source control.
+# To regenerate this file, run: ./gradlew :extensions:gsit:dependencies --write-locks
+com.google.auto.service:auto-service-annotations:1.1.1=compileClasspath
+com.google.code.gson:gson:2.14.0=compileClasspath
+com.google.errorprone:error_prone_annotations:2.48.0=compileClasspath
+net.kyori:adventure-api:5.1.0=compileClasspath
+net.kyori:adventure-bom:5.1.0=compileClasspath
+net.kyori:adventure-key:5.1.0=compileClasspath
+net.kyori:adventure-nbt:5.1.0=compileClasspath
+net.kyori:adventure-text-logger-slf4j:5.1.0=compileClasspath
+net.kyori:adventure-text-serializer-ansi:5.1.0=compileClasspath
+net.kyori:adventure-text-serializer-gson:5.1.0=compileClasspath
+net.kyori:adventure-text-serializer-json:5.1.0=compileClasspath
+net.kyori:adventure-text-serializer-legacy:5.1.0=compileClasspath
+net.kyori:adventure-text-serializer-plain:5.1.0=compileClasspath
+net.kyori:ansi:1.1.1=compileClasspath
+net.kyori:option:1.1.0=compileClasspath
+net.minestom:minestom:2026.05.17-1.21.11=compileClasspath
+org.jetbrains:annotations:26.1.0=compileClasspath
+org.jspecify:jspecify:1.0.0=compileClasspath
+empty=annotationProcessor,runtimeClasspath

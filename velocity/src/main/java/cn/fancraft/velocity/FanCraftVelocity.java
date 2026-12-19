@@ -1,0 +1,222 @@
+package cn.fancraft.velocity;
+
+import com.google.inject.Inject;
+import com.velocitypowered.api.command.SimpleCommand;
+import com.velocitypowered.api.event.Subscribe;
+import com.velocitypowered.api.event.connection.*;
+import com.velocitypowered.api.event.player.*;
+import com.velocitypowered.api.event.proxy.*;
+import com.velocitypowered.api.plugin.annotation.DataDirectory;
+import com.velocitypowered.api.proxy.*;
+import com.velocitypowered.api.proxy.messages.MinecraftChannelIdentifier;
+import com.velocitypowered.api.proxy.server.RegisteredServer;
+import java.nio.file.Path;
+import java.util.*;
+import java.util.concurrent.*;
+import net.kyori.adventure.bossbar.BossBar;
+import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
+import net.kyori.adventure.title.Title;
+import org.slf4j.Logger;
+import static cn.fancraft.protocol.Wire.*;
+
+public final class FanCraftVelocity {
+    private static final MinecraftChannelIdentifier CHANNEL_ID=MinecraftChannelIdentifier.from(CHANNEL);
+    private final ProxyServer proxy;
+    private final Logger log;
+    private final Path path;
+    private final Map<Player,Request> pending=new ConcurrentHashMap<>();
+    private final Map<Player,Long> cooldown=new ConcurrentHashMap<>();
+    private final Map<UUID,Long> seen=new ConcurrentHashMap<>();
+    private final Map<Player,Wait> waiting=new ConcurrentHashMap<>();
+    private final Map<Player,Set<String>> tried=new ConcurrentHashMap<>();
+    private final Set<Player> moving=ConcurrentHashMap.newKeySet();
+    private volatile Catalog config;
+    private Gateway gateway;
+    private record Wait(long start,BossBar bar) {}
+    @Inject public FanCraftVelocity(ProxyServer proxy,Logger log,@DataDirectory Path path) {
+        this.proxy=proxy;
+        this.log=log;
+        this.path=path;
+    }
+    @Subscribe public void init(ProxyInitializeEvent event) throws Exception {
+        var catalog=Catalog.load(proxy,path);
+        gateway=new Gateway(catalog,proxy::getPlayerCount,log);
+        config=catalog;
+        proxy.getChannelRegistrar().register(CHANNEL_ID);
+        gateway.start();
+        proxy.getScheduler().buildTask(this,this::probe).repeat(5,TimeUnit.SECONDS).schedule();
+        proxy.getScheduler().buildTask(this,this::tick).repeat(1,TimeUnit.SECONDS).schedule();
+        var commands=proxy.getCommandManager();
+        commands.register(commands.metaBuilder("fclretry").plugin(this).build(),(SimpleCommand)i -> {
+            if (i.source() instanceof Player p && waiting.containsKey(p)) retry(p);
+        });
+    }
+    @Subscribe public void stop(ProxyShutdownEvent event) throws InterruptedException {
+        if (gateway!=null) gateway.stop(1500);
+    }
+    private static String name(RegisteredServer s) { return s.getServerInfo().getName(); }
+    private static long now() { return System.currentTimeMillis(); }
+    private void probe() {
+        for (var node:config.nodes().values()) {
+            var server=proxy.getServer(node.config.id()).orElse(null);
+            if (server==null) { update(node,null); continue; }
+            long start=System.nanoTime();
+            server.ping().orTimeout(3,TimeUnit.SECONDS).whenComplete((reply,error) -> {
+                if (error!=null) { update(node,null); return; }
+                var players=reply.getPlayers().orElse(null);
+                var motd=PlainTextComponentSerializer.plainText().serialize(reply.getDescriptionComponent());
+                var version=reply.getVersion().getName();
+                update(node,new Node.Ping(players==null?-1:players.getOnline(),players==null?-1:players.getMax(),
+                    version.substring(0,Math.min(48,version.length())),motd.substring(0,Math.min(80,motd.length())),
+                    (System.nanoTime()-start)/1_000_000));
+            });
+        }
+    }
+    private void update(Node node,Node.Ping ping) {
+        var old=node.view(now());
+        node.ping(ping,now());
+        var state=node.view(now());
+        if (old.reach()!=state.reach() || old.access()!=state.access())
+            log.info("PING {} {} {}",node.config.id(),state.reach(),state.access());
+        if (old.reach()!=Reach.OFFLINE && state.reach()==Reach.OFFLINE)
+            proxy.getAllPlayers().stream().filter(p -> p.hasPermission("fcl.alerts"))
+                .forEach(p -> p.sendMessage(Component.text(node.config.name()+" 连续探测失败")));
+    }
+    private Access access(Player player,String id) {
+        Node node=config.nodes().get(id);
+        if (node==null || proxy.getServer(id).isEmpty()) return Access.DENIED;
+        var cfg=node.config;
+        if (node.role.equals("bridge") && !cfg.visible()
+                || !cfg.permission().isEmpty() && !player.hasPermission(cfg.permission())
+                || !cfg.groupPermission().isEmpty() && !player.hasPermission(cfg.groupPermission())) return Access.DENIED;
+        Entry entry=node.view(now());
+        if (entry.access()==Access.READY && entry.max()!=null &&
+                proxy.getServer(id).orElseThrow().getPlayersConnected().size()>=entry.max()) return Access.FULL;
+        return entry.access();
+    }
+    @Subscribe public void before(ServerPreConnectEvent e) {
+        var target=e.getResult().getServer().orElse(null);
+        if (target==null) return;
+        var p=e.getPlayer();
+        String id=name(target);
+        var request=pending.get(p);
+        if (config==null || access(p,id)!=Access.READY ||
+                config.nodes().get(id).role.equals("bridge") && (request==null || !request.target().equals(id)) ||
+                config.waiting().contains(id) && !attempts(p).contains(id))
+            e.setResult(ServerPreConnectEvent.ServerResult.denied());
+    }
+    @Subscribe public void message(PluginMessageEvent event) {
+        if (!CHANNEL_ID.equals(event.getIdentifier())) return;
+        event.setResult(PluginMessageEvent.ForwardResult.handled());
+        if (config==null || !(event.getSource() instanceof ServerConnection sc) ||
+                !(event.getTarget() instanceof Player p) || sc.getPlayer()!=p ||
+                p.getCurrentServer().orElse(null)!=sc || !name(sc.getServer()).equals(config.lobby())) return;
+        Request req;
+        try { req=request(event.getData()); } catch (RuntimeException invalid) { return; }
+        long time=now();
+        if (!p.getUniqueId().equals(req.player()) || !fresh(req.time(),time,5000)
+                || !gateway.valid(config.lobby(),req.generation()) || seen.size()>=4096 ||
+                seen.putIfAbsent(req.request(),time)!=null) return;
+        var node=config.nodes().get(req.target());
+        var reason=node==null || !node.config.visible()?Access.DENIED:access(p,req.target());
+        if (reason!=Access.READY) { result(req,reason); return; }
+        if (time-cooldown.getOrDefault(p,0L)<2000 || pending.putIfAbsent(p,req)!=null) {
+            result(req,Access.BUSY);
+            return;
+        }
+        cooldown.put(p,time);
+        var target=proxy.getServer(req.target()).orElseThrow();
+        p.createConnectionRequest(target).connect().orTimeout(10,TimeUnit.SECONDS).whenComplete((out,error) -> {
+            if (!pending.remove(p,req)) return;
+            boolean arrived=p.getCurrentServer().map(s -> s.getServer().equals(target)).orElse(false);
+            result(req,arrived?Access.SUCCESS:error instanceof TimeoutException?Access.TIMEOUT:Access.FAILED);
+        });
+    }
+    private void result(Request req,Access status) {
+        log.info("TRANSFER {} {} {}",req.request(),req.target(),status);
+        gateway.result(config.lobby(),new Result(req.request(),req.player(),req.target(),status));
+    }
+
+    private Set<String> attempts(Player p) { return tried.computeIfAbsent(p,k -> ConcurrentHashMap.newKeySet()); }
+    private RegisteredServer fallback(Player p) {
+        var visited=attempts(p);
+        var chain=new ArrayList<String>();
+        chain.add(config.lobby());
+        chain.addAll(config.waiting());
+        for (String id:chain) if (visited.add(id) && access(p,id)==Access.READY) return proxy.getServer(id).orElse(null);
+        return null;
+    }
+    private static Component unavailable() { return Component.text("大厅暂不可用，暂无其他等待节点，请稍后重试。"); }
+    @Subscribe public void initial(PlayerChooseInitialServerEvent e) {
+        var target=config==null?null:fallback(e.getPlayer());
+        if (target==null) e.getPlayer().disconnect(unavailable());
+        else e.setInitialServer(target);
+    }
+    @Subscribe public void kick(KickedFromServerEvent e) {
+        if (config==null) return;
+        Player p=e.getPlayer();
+        if (e.kickedDuringServerConnect() && p.getCurrentServer().isPresent()) {
+            e.setResult(KickedFromServerEvent.Notify.create(Component.text("目标拒绝连接，请稍后重试。")));
+            return;
+        }
+        attempts(p).add(name(e.getServer()));
+        RegisteredServer target=fallback(p);
+        if (target!=null) e.setResult(KickedFromServerEvent.RedirectPlayer.create(target));
+        else e.setResult(KickedFromServerEvent.DisconnectPlayer.create(unavailable()));
+    }
+    @Subscribe public void connected(ServerConnectedEvent e) {
+        Player p=e.getPlayer();
+        clearWait(p);
+        if (config==null) return;
+        if (config.waiting().contains(name(e.getServer()))) {
+            Component notice=Component.text("正在等待大厅恢复 · /fclretry 手动重试");
+            BossBar bar=BossBar.bossBar(notice,1,BossBar.Color.YELLOW,BossBar.Overlay.PROGRESS);
+            waiting.put(p,new Wait(now(),bar));
+            p.showTitle(Title.title(Component.text("大厅暂不可用"),notice));
+            p.showBossBar(bar);
+            p.sendMessage(notice);
+            log.info("WAIT entered {}",name(e.getServer()));
+        } else tried.remove(p);
+    }
+    private void clearWait(Player p) {
+        var w=waiting.remove(p);
+        if (w!=null) p.hideBossBar(w.bar());
+    }
+    @Subscribe public void disconnect(DisconnectEvent e) {
+        var p=e.getPlayer();
+        clearWait(p);
+        tried.remove(p);
+        moving.remove(p);
+        cooldown.remove(p);
+        pending.remove(p);
+    }
+    private void retry(Player p) {
+        if (access(p,config.lobby())==Access.READY && now()-cooldown.getOrDefault(p,0L)>=2000)
+            move(p,proxy.getServer(config.lobby()).orElseThrow());
+    }
+    private void move(Player p,RegisteredServer server) {
+        if (!waiting.containsKey(p) || !moving.add(p)) return;
+        cooldown.put(p,now());
+        p.createConnectionRequest(server).connect().orTimeout(10,TimeUnit.SECONDS)
+                .whenComplete((result,error) -> moving.remove(p));
+    }
+    private void tick() {
+        gateway.sweep();
+        long time=now();
+        seen.values().removeIf(when -> time-when>10000);
+        int batch=5;
+        for (var item:waiting.entrySet()) {
+            Player player=item.getKey();
+            Wait wait=item.getValue();
+            float remaining=1-(time-wait.start())/(config.timeout()*1000f);
+            wait.bar().progress(Math.clamp(remaining,0f,1f));
+            if (moving.contains(player) || time-cooldown.getOrDefault(player,0L)<2000) continue;
+            if (remaining<=0) {
+                RegisteredServer next=fallback(player);
+                if (next==null) player.disconnect(unavailable());
+                else move(player,next);
+            } else if (batch-->0) retry(player);
+        }
+    }
+}

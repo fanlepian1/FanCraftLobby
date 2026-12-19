@@ -1,0 +1,71 @@
+{
+  "sha256": "f1acaaf857cb6618cfd3dae6e77744c259999547e224969df020cd178771fa1e",
+  "platform": "win32",
+  "java": "openjdk version \"25.0.4.1\" 2026-08-18 LTS\r",
+  "clients": 50,
+  "profiles": 50,
+  "visits": 51,
+  "visitsAfterRecovery": 52,
+  "samples": [
+    {
+      "time": 1797598976040,
+      "residentMiB": 153.87890625,
+      "diagnostics": "DIAGNOSTICS ready=true maintenance=false online=50 reserved=50 queue=27 dbHealthy=true workingSetBytes=161353728 heapUsedMiB=43 heapMaxMiB=154 directBytes=58 threads=22 tickMs=0.7135 listeners=3 entities=50 chunks=81"
+    },
+    {
+      "time": 1797598977093,
+      "residentMiB": 154.26171875,
+      "diagnostics": "DIAGNOSTICS ready=true maintenance=false online=50 reserved=50 queue=0 dbHealthy=true workingSetBytes=161755136 heapUsedMiB=30 heapMaxMiB=154 directBytes=58 threads=22 tickMs=0.862 listeners=3 entities=50 chunks=81"
+    },
+    {
+      "time": 1797598978145,
+      "residentMiB": 154.29296875,
+      "diagnostics": "DIAGNOSTICS ready=true maintenance=false online=50 reserved=50 queue=0 dbHealthy=true workingSetBytes=161787904 heapUsedMiB=34 heapMaxMiB=154 directBytes=58 threads=22 tickMs=0.9024 listeners=3 entities=50 chunks=81"
+    },
+    {
+      "time": 1797598979201,
+      "residentMiB": 154.30078125,
+      "diagnostics": "DIAGNOSTICS ready=true maintenance=false online=50 reserved=50 queue=0 dbHealthy=true workingSetBytes=161796096 heapUsedMiB=39 heapMaxMiB=154 directBytes=58 threads=22 tickMs=0.7761 listeners=3 entities=50 chunks=81"
+    },
+    {
+      "time": 1797598980258,
+      "residentMiB": 155.44921875,
+      "diagnostics": "DIAGNOSTICS ready=true maintenance=false online=50 reserved=50 queue=0 dbHealthy=true workingSetBytes=163000320 heapUsedMiB=29 heapMaxMiB=154 directBytes=62 threads=25 tickMs=3.5495 listeners=3 entities=50 chunks=118"
+    },
+    {
+      "time": 1797598981314,
+      "residentMiB": 155.49609375,
+      "diagnostics": "DIAGNOSTICS ready=true maintenance=false online=50 reserved=50 queue=0 dbHealthy=true workingSetBytes=163049472 heapUsedMiB=34 heapMaxMiB=154 directBytes=62 threads=25 tickMs=0.873 listeners=3 entities=50 chunks=121"
+    },
+    {
+      "time": 1797598982368,
+      "residentMiB": 155.49609375,
+      "diagnostics": "DIAGNOSTICS ready=true maintenance=false online=50 reserved=50 queue=0 dbHealthy=true workingSetBytes=163049472 heapUsedMiB=39 heapMaxMiB=154 directBytes=62 threads=25 tickMs=0.7279 listeners=3 entities=50 chunks=121"
+    },
+    {
+      "time": 1797598983422,
+      "residentMiB": 156.59375,
+      "diagnostics": "DIAGNOSTICS ready=true maintenance=false online=50 reserved=50 queue=0 dbHealthy=true workingSetBytes=164200448 heapUsedMiB=30 heapMaxMiB=154 directBytes=62 threads=25 tickMs=3.5994 listeners=3 entities=50 chunks=159"
+    },
+    {
+      "time": 1797598984479,
+      "residentMiB": 155.03125,
+      "diagnostics": "DIAGNOSTICS ready=true maintenance=false online=50 reserved=50 queue=0 dbHealthy=true workingSetBytes=162562048 heapUsedMiB=36 heapMaxMiB=154 directBytes=62 threads=25 tickMs=0.9419 listeners=3 entities=50 chunks=160"
+    },
+    {
+      "time": 1797598985536,
+      "residentMiB": 155.66796875,
+      "diagnostics": "DIAGNOSTICS ready=true maintenance=false online=50 reserved=50 queue=0 dbHealthy=true workingSetBytes=163229696 heapUsedMiB=41 heapMaxMiB=154 directBytes=62 threads=25 tickMs=0.9708 listeners=3 entities=50 chunks=160"
+    },
+    {
+      "time": 1797598986591,
+      "residentMiB": 155.6875,
+      "diagnostics": "DIAGNOSTICS ready=true maintenance=false online=50 reserved=50 queue=0 dbHealthy=true workingSetBytes=163250176 heapUsedMiB=46 heapMaxMiB=154 directBytes=62 threads=25 tickMs=0.7695 listeners=3 entities=50 chunks=160"
+    },
+    {
+      "time": 1797598987646,
+      "residentMiB": 155.6953125,
+      "diagnostics": "DIAGNOSTICS ready=true maintenance=false online=50 reserved=50 queue=0 dbHealthy=true workingSetBytes=163258368 heapUsedMiB=33 heapMaxMiB=154 directBytes=62 threads=25 tickMs=0.7604 listeners=3 entities=50 chunks=160"
+    }
+  ]
+}

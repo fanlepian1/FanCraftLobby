@@ -1,0 +1,243 @@
+{
+  "date": "2026-12-19",
+  "platform": "Windows x64",
+  "java": "Zulu 25.0.4.1",
+  "artifactsSHA256": {
+    "FanCraftBridge-Fabric-0.5.0.jar": "05D05B55E3904F74630BF2666BD776E08E231F0D7FF0DA9EC89D94145B3CBC08",
+    "FanCraftBridge-Paper-0.5.0.jar": "46676D2E7BCCD6A06A7D6180AC2CCBC48ED97FBB65FF83124D40444DD9823571",
+    "FanCraftLobby-0.5.0.jar": "9044C2E04846C808E2413468C1577C8E5AB3ABF94DC77CA4EBD6D254E0DF0C95",
+    "FanCraftVelocity-0.5.0.jar": "F377E75E48A780BA4339AC388A998FEDE9A0191E280FF2407F1DB53F3CB16F25"
+  },
+  "clients": 50,
+  "intervalSeconds": 1,
+  "map": "generated",
+  "auth": "Velocity modern forwarding / loopback offline login",
+  "bridge": {
+    "survival": "Paper AUTO",
+    "fabric": "Fabric REQUIRED"
+  },
+  "process": "main lobby only",
+  "flags": "-XX:ActiveProcessorCount=2 -XX:+UseSerialGC -Xms64m -Xmx160m -XX:TieredStopAtLevel=1 -XX:CICompilerCount=2 -Xss512k",
+  "samples": [
+    {
+      "online": 50,
+      "network": 19,
+      "failed": 0,
+      "menus": 0,
+      "clicks": 0,
+      "npcClicks": 0,
+      "hotbarUses": 0,
+      "workingSetBytes": 167337984,
+      "heapUsedMiB": 32
+    },
+    {
+      "online": 50,
+      "network": 19,
+      "failed": 0,
+      "menus": 11,
+      "clicks": 7,
+      "npcClicks": 6,
+      "hotbarUses": 5,
+      "workingSetBytes": 169721856,
+      "heapUsedMiB": 37
+    },
+    {
+      "online": 50,
+      "network": 50,
+      "failed": 0,
+      "menus": 13,
+      "clicks": 27,
+      "npcClicks": 8,
+      "hotbarUses": 11,
+      "workingSetBytes": 169861120,
+      "heapUsedMiB": 42
+    },
+    {
+      "online": 50,
+      "network": 50,
+      "failed": 0,
+      "menus": 14,
+      "clicks": 45,
+      "npcClicks": 11,
+      "hotbarUses": 18,
+      "workingSetBytes": 169979904,
+      "heapUsedMiB": 30
+    },
+    {
+      "online": 50,
+      "network": 50,
+      "failed": 0,
+      "menus": 13,
+      "clicks": 63,
+      "npcClicks": 15,
+      "hotbarUses": 24,
+      "workingSetBytes": 169979904,
+      "heapUsedMiB": 35
+    },
+    {
+      "online": 50,
+      "network": 50,
+      "failed": 0,
+      "menus": 16,
+      "clicks": 84,
+      "npcClicks": 21,
+      "hotbarUses": 29,
+      "workingSetBytes": 167555072,
+      "heapUsedMiB": 40
+    },
+    {
+      "online": 50,
+      "network": 50,
+      "failed": 0,
+      "menus": 15,
+      "clicks": 105,
+      "npcClicks": 24,
+      "hotbarUses": 36,
+      "workingSetBytes": 168120320,
+      "heapUsedMiB": 45
+    },
+    {
+      "online": 50,
+      "network": 50,
+      "failed": 0,
+      "menus": 16,
+      "clicks": 126,
+      "npcClicks": 27,
+      "hotbarUses": 43,
+      "workingSetBytes": 168247296,
+      "heapUsedMiB": 33
+    },
+    {
+      "online": 50,
+      "network": 50,
+      "failed": 0,
+      "menus": 13,
+      "clicks": 145,
+      "npcClicks": 30,
+      "hotbarUses": 49,
+      "workingSetBytes": 168247296,
+      "heapUsedMiB": 38
+    },
+    {
+      "online": 50,
+      "network": 50,
+      "failed": 0,
+      "menus": 14,
+      "clicks": 163,
+      "npcClicks": 35,
+      "hotbarUses": 54,
+      "workingSetBytes": 168349696,
+      "heapUsedMiB": 43
+    },
+    {
+      "online": 50,
+      "network": 50,
+      "failed": 0,
+      "menus": 15,
+      "clicks": 183,
+      "npcClicks": 38,
+      "hotbarUses": 61,
+      "workingSetBytes": 168423424,
+      "heapUsedMiB": 30
+    },
+    {
+      "online": 50,
+      "network": 50,
+      "failed": 0,
+      "menus": 16,
+      "clicks": 203,
+      "npcClicks": 42,
+      "hotbarUses": 67,
+      "workingSetBytes": 168423424,
+      "heapUsedMiB": 36
+    },
+    {
+      "online": 50,
+      "network": 50,
+      "failed": 0,
+      "menus": 14,
+      "clicks": 223,
+      "npcClicks": 45,
+      "hotbarUses": 73,
+      "workingSetBytes": 168423424,
+      "heapUsedMiB": 41
+    },
+    {
+      "online": 50,
+      "network": 50,
+      "failed": 0,
+      "menus": 14,
+      "clicks": 241,
+      "npcClicks": 49,
+      "hotbarUses": 79,
+      "workingSetBytes": 168431616,
+      "heapUsedMiB": 46
+    },
+    {
+      "online": 50,
+      "network": 50,
+      "failed": 0,
+      "menus": 15,
+      "clicks": 260,
+      "npcClicks": 52,
+      "hotbarUses": 86,
+      "workingSetBytes": 168513536,
+      "heapUsedMiB": 34
+    },
+    {
+      "online": 50,
+      "network": 50,
+      "failed": 0,
+      "menus": 16,
+      "clicks": 281,
+      "npcClicks": 56,
+      "hotbarUses": 92,
+      "workingSetBytes": 168525824,
+      "heapUsedMiB": 39
+    },
+    {
+      "online": 50,
+      "network": 50,
+      "failed": 0,
+      "menus": 16,
+      "clicks": 302,
+      "npcClicks": 61,
+      "hotbarUses": 98,
+      "workingSetBytes": 168968192,
+      "heapUsedMiB": 44
+    },
+    {
+      "online": 50,
+      "network": 50,
+      "failed": 0,
+      "menus": 14,
+      "clicks": 322,
+      "npcClicks": 64,
+      "hotbarUses": 104,
+      "workingSetBytes": 169828352,
+      "heapUsedMiB": 32
+    },
+    {
+      "online": 50,
+      "network": 50,
+      "failed": 0,
+      "menus": 13,
+      "clicks": 339,
+      "npcClicks": 66,
+      "hotbarUses": 111,
+      "workingSetBytes": 169836544,
+      "heapUsedMiB": 37
+    },
+    {
+      "online": 50,
+      "network": 50,
+      "failed": 0,
+      "menus": 15,
+      "clicks": 359,
+      "npcClicks": 70,
+      "hotbarUses": 117,
+      "workingSetBytes": 169807872,
+      "heapUsedMiB": 42
+    }
+  ]
+}

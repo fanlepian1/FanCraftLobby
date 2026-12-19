@@ -1,0 +1,3 @@
+config-version: 1
+# 全局日志级别 TRACE、DEBUG、INFO、WARN、ERROR，默认 INFO，控制台 fcl reload 生效。
+level: INFO

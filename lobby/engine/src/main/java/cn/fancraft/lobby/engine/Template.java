@@ -1,0 +1,73 @@
+package cn.fancraft.lobby.engine;
+
+import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.minimessage.MiniMessage;
+import net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer;
+import java.time.format.DateTimeFormatter;
+import java.util.*;
+import java.util.function.Function;
+import java.util.regex.Pattern;
+
+/** 标签只在预检时解析一次。替换项永远是纯文本，禁止进入点击和悬停标签参数。 */
+public final class Template {
+    private static final Pattern TOKEN=Pattern.compile("%([a-zA-Z][a-zA-Z0-9_.:-]{0,79})%");
+    private static final Set<String> BUILTINS=Set.of("player_name","player_uuid","player_ping","player_version",
+            "player_visits","player_playtime","server_online","server_max","server_tps","memory_used",
+            "welcome","interactions","player_mode","hand","world","x","y","z","player_city","network_online","visibility");
+    private final Component base;
+    private final Set<String> dependencies;
+
+    public Template(String source) {
+        if (source.length()>2048) throw new IllegalArgumentException("文本过长");
+        String mode="mini";
+        for (String prefix:List.of("legacy:","plain:","mini:")) if (source.startsWith(prefix)) {
+            mode=prefix.substring(0,prefix.length()-1);
+            source=source.substring(prefix.length());
+            break;
+        }
+        var deps=new LinkedHashSet<String>();
+        var matcher=TOKEN.matcher(source);
+        while (matcher.find()) {
+            var token=matcher.group(1);
+            validate(token);
+            if (mode.equals("mini") && source.lastIndexOf('<',matcher.start())>source.lastIndexOf('>',matcher.start()))
+                throw new IllegalArgumentException("占位符禁止进入标签参数");
+            deps.add(token);
+        }
+        dependencies=Set.copyOf(deps);
+        base=switch (mode) {
+            case "legacy" -> LegacyComponentSerializer.legacyAmpersand().deserialize(source.replace('§','&'));
+            case "plain" -> Component.text(source);
+            default -> MiniMessage.miniMessage().deserialize(source);
+        };
+    }
+
+    static void validate(String name) {
+        if (BUILTINS.contains(name) || Set.of("last_server","player_country","player_province","player_isp","chat_message","argument").contains(name) ||
+                name.matches("server_[a-z0-9_-]+_(name|status|group|description|online|slots|max|motd|version|latency|bridge|tps|mspt|memory|uptime)|group_[a-z0-9_-]+_online|ext_[a-z0-9_]+")) return;
+        if (name.startsWith("time_") || name.startsWith("date_")) {
+            DateTimeFormatter.ofPattern(name.substring(5));
+            return;
+        }
+        if (name.startsWith("var_")) {
+            Variables.Key.parse(name.substring(4).replaceFirst("_","."));
+            return;
+        }
+        throw new IllegalArgumentException("未知占位符 "+name);
+    }
+    public Set<String> dependencies() { return dependencies; }
+    @Override public boolean equals(Object other) {
+        return other instanceof Template t && base.equals(t.base) && dependencies.equals(t.dependencies);
+    }
+    @Override public int hashCode() { return Objects.hash(base,dependencies); }
+
+    public Component render(Function<String,Object> values) { return render(values,null); }
+    public Component render(Function<String,Object> values,Component playerName) {
+        if (dependencies.isEmpty()) return base;
+        return base.replaceText(builder -> builder.match(TOKEN).replacement((match,unused) -> {
+            if (playerName!=null && match.group(1).equals("player_name")) return playerName;
+            String value=Objects.toString(values.apply(match.group(1)),"?");
+            return Component.text(value.substring(0,Math.min(value.length(),512)));
+        }));
+    }
+}

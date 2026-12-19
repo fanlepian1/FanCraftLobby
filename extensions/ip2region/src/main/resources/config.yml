@@ -1,0 +1,2 @@
+# 默认最多公开到省，运营商仅在 /ipinfo 管理查询中显示。
+public-city: false

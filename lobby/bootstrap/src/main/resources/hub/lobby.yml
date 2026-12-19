@@ -1,0 +1,47 @@
+config-version: 1
+# 独立于 0.3 的 engine.yml，不覆盖已有欢迎配置。
+actions:
+  fcl:action/main: ["open-menu:fcl:menu/main"]
+  fcl:action/servers: ["open-menu:fcl:menu/servers"]
+  fcl:action/home: ["spawn"]
+  fcl:action/visibility: ["visibility"]
+  fcl:action/close: ["close-menu"]
+  fcl:action/back: ["menu-back"]
+  fcl:action/offline: ["message:<yellow>跨服服务尚未接入，请稍后再试。"]
+  fcl:action/survival: ["connect:survival"]
+  fcl:action/fabric: ["connect:fabric"]
+  fcl:action/last: ["connect:last"]
+items:
+  fcl:item/navigator:
+    material: COMPASS
+    name: "<gold>大厅菜单 <gray>· 右键"
+    lore: ["<gray>欢迎，%player_name%"]
+    use: fcl:action/main
+    # 可增设 left、shift-left 和 shift-right，未指定的潜行点击继承普通点击。
+    shift-right: fcl:action/servers
+  fcl:item/servers:
+    material: GRASS_BLOCK
+    name: "<green>选择子服"
+    lore: ["<gray>当前大厅 %server_online%/%server_max% · 全网 %network_online%"]
+  fcl:item/visibility:
+    material: ENDER_EYE
+    name: "<aqua>玩家显隐"
+    lore: ["<gray>当前 %visibility%", "<yellow>点击切换"]
+    use: fcl:action/visibility
+  fcl:item/home:
+    material: NETHER_STAR
+    name: "<gold>返回出生点"
+    use: fcl:action/home
+  fcl:item/survival:
+    material: GRASS_BLOCK
+    name: "<green>生存服 · %server_survival_status%"
+    lore: ["<gray>在线 %server_survival_online%/%server_survival_max% · 剩余 %server_survival_slots%", "<aqua>TPS %server_survival_tps%"]
+  fcl:item/fabric:
+    material: REDSTONE
+    name: "<gold>模组服 · %server_fabric_status%"
+    lore: ["<gray>在线 %server_fabric_online%/%server_fabric_max% · 剩余 %server_fabric_slots%", "<aqua>TPS %server_fabric_tps%"]
+  fcl:item/last:
+    material: CLOCK
+    name: "<yellow>上次进入 · %last_server%"
+  fcl:item/back: {material: ARROW, name: "<yellow>返回"}
+  fcl:item/close: {material: BARRIER, name: "<red>关闭"}

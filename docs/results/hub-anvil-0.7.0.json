@@ -1,0 +1,226 @@
+{
+  "sha256": "d3b82e4d8b11aa946fb0d7af5d00805338214c4fedb85ecf09d558aa84adf786",
+  "platform": "win32",
+  "java": "openjdk version \"25.0.4.1\" 2026-08-18 LTS\r",
+  "clients": 50,
+  "profiles": 50,
+  "visits": 51,
+  "visitsAfterRecovery": 52,
+  "engine": false,
+  "hub": true,
+  "map": "9446a521937171d7cbce5cc293894a18f630355648da01e12d9f8de2f6d99d32",
+  "interactions": {
+    "initial": {
+      "online": 50,
+      "reserved": 50,
+      "queue": 0,
+      "generation": 2,
+      "rejected": 2,
+      "pressure": 0,
+      "displayFactor": 1,
+      "pressureSamples": 6,
+      "samplePeakBytes": 171536384,
+      "sceneParts": 3,
+      "sceneCreated": 5,
+      "scenePins": 1,
+      "routes": 2,
+      "extensions": 2,
+      "extErrors": 0,
+      "isolated": 0,
+      "command": 1,
+      "loader": 1,
+      "poses": 0,
+      "chairs": 0,
+      "poseChanges": 0,
+      "rideRequests": 0,
+      "regionErrors": 0,
+      "chats": 0,
+      "chatBlocked": 0,
+      "customCommands": 0,
+      "boards": 50,
+      "engineUsers": 50,
+      "pending": 0,
+      "actionsOk": 442,
+      "denied": 132,
+      "failed": 0,
+      "cancelled": 0,
+      "menus": 0,
+      "opens": 268,
+      "clicks": 390,
+      "blocked": 5,
+      "npcClicks": 58,
+      "hotbarUses": 76,
+      "returns": 0,
+      "switches": 0,
+      "hidden": 0,
+      "workingSetBytes": 171560960,
+      "heapUsedMiB": 47,
+      "heapMaxMiB": 154,
+      "directBytes": 60,
+      "threads": 26,
+      "rescues": 0,
+      "unloaded": 145,
+      "tickMs": 0.8975,
+      "listeners": 3,
+      "entities": 55,
+      "chunks": 49
+    },
+    "final": {
+      "online": 50,
+      "reserved": 50,
+      "queue": 0,
+      "generation": 4,
+      "rejected": 3,
+      "pressure": 0,
+      "displayFactor": 1,
+      "pressureSamples": 7,
+      "samplePeakBytes": 171536384,
+      "sceneParts": 3,
+      "sceneCreated": 5,
+      "scenePins": 1,
+      "routes": 2,
+      "extensions": 2,
+      "extErrors": 0,
+      "isolated": 0,
+      "command": 1,
+      "loader": 1,
+      "poses": 0,
+      "chairs": 0,
+      "poseChanges": 0,
+      "rideRequests": 0,
+      "regionErrors": 0,
+      "chats": 0,
+      "chatBlocked": 0,
+      "customCommands": 0,
+      "boards": 50,
+      "engineUsers": 50,
+      "pending": 0,
+      "actionsOk": 447,
+      "denied": 132,
+      "failed": 0,
+      "cancelled": 0,
+      "menus": 0,
+      "opens": 272,
+      "clicks": 394,
+      "blocked": 8,
+      "npcClicks": 58,
+      "hotbarUses": 77,
+      "returns": 1,
+      "switches": 3,
+      "hidden": 1,
+      "workingSetBytes": 170315776,
+      "heapUsedMiB": 43,
+      "heapMaxMiB": 154,
+      "directBytes": 60,
+      "threads": 26,
+      "rescues": 2,
+      "unloaded": 145,
+      "tickMs": 0.746,
+      "listeners": 3,
+      "entities": 55,
+      "chunks": 49
+    }
+  },
+  "samples": [
+    {
+      "time": 1797678592208,
+      "residentMiB": 160.39453125,
+      "diagnostics": "DIAGNOSTICS ready=true maintenance=false online=50 reserved=50 queue=0 generation=2 rejected=2 dbHealthy=true network=disabled pressure=0 displayFactor=1 pressureSamples=2 samplePeakBytes=170106880 sceneParts=3 sceneCreated=5 scenePins=1 routes=2 extensions=2 extErrors=0 isolated=0 FCL-GSitResources={command=5, loader=1} poses=0 chairs=0 poseChanges=0 rideRequests=0 FCL-IP2RegionResources={command=1, loader=1} xdb=ready regionErrors=0 chats=0 chatBlocked=0 customCommands=0 boards=50 engineUsers=50 pending=0 actionsOk=160 denied=34 failed=0 cancelled=0 menus=15 opens=78 clicks=102 blocked=0 npcClicks=18 hotbarUses=24 returns=0 switches=0 hidden=0 workingSetBytes=168185856 heapUsedMiB=32 heapMaxMiB=154 directBytes=60 threads=23 rescues=0 unloaded=32 tickMs=3.1936 listeners=3 entities=55 chunks=49"
+    },
+    {
+      "time": 1797678593265,
+      "residentMiB": 160.45703125,
+      "diagnostics": "DIAGNOSTICS ready=true maintenance=false online=50 reserved=50 queue=0 generation=2 rejected=2 dbHealthy=true network=disabled pressure=0 displayFactor=1 pressureSamples=2 samplePeakBytes=170106880 sceneParts=3 sceneCreated=5 scenePins=1 routes=2 extensions=2 extErrors=0 isolated=0 FCL-GSitResources={command=5, loader=1} poses=0 chairs=0 poseChanges=0 rideRequests=0 FCL-IP2RegionResources={command=1, loader=1} xdb=ready regionErrors=0 chats=0 chatBlocked=0 customCommands=0 boards=50 engineUsers=50 pending=0 actionsOk=192 denied=45 failed=0 cancelled=0 menus=16 opens=100 clicks=135 blocked=0 npcClicks=21 hotbarUses=31 returns=0 switches=0 hidden=0 workingSetBytes=168251392 heapUsedMiB=38 heapMaxMiB=154 directBytes=60 threads=23 rescues=0 unloaded=32 tickMs=1.4314 listeners=3 entities=55 chunks=49"
+    },
+    {
+      "time": 1797678594317,
+      "residentMiB": 160.91015625,
+      "diagnostics": "DIAGNOSTICS ready=true maintenance=false online=50 reserved=50 queue=0 generation=2 rejected=2 dbHealthy=true network=disabled pressure=0 displayFactor=1 pressureSamples=2 samplePeakBytes=170106880 sceneParts=3 sceneCreated=5 scenePins=1 routes=2 extensions=2 extErrors=0 isolated=0 FCL-GSitResources={command=5, loader=1} poses=0 chairs=0 poseChanges=0 rideRequests=0 FCL-IP2RegionResources={command=1, loader=1} xdb=ready regionErrors=0 chats=0 chatBlocked=0 customCommands=0 boards=50 engineUsers=50 pending=0 actionsOk=224 denied=55 failed=0 cancelled=0 menus=14 opens=122 clicks=167 blocked=0 npcClicks=25 hotbarUses=37 returns=0 switches=0 hidden=0 workingSetBytes=168726528 heapUsedMiB=44 heapMaxMiB=154 directBytes=60 threads=23 rescues=0 unloaded=32 tickMs=0.8157 listeners=3 entities=55 chunks=49"
+    },
+    {
+      "time": 1797678595377,
+      "residentMiB": 159.76171875,
+      "diagnostics": "DIAGNOSTICS ready=true maintenance=false online=50 reserved=50 queue=0 generation=2 rejected=2 dbHealthy=true network=disabled pressure=0 displayFactor=1 pressureSamples=2 samplePeakBytes=170106880 sceneParts=3 sceneCreated=5 scenePins=1 routes=2 extensions=2 extErrors=0 isolated=0 FCL-GSitResources={command=5, loader=1} poses=0 chairs=0 poseChanges=0 rideRequests=0 FCL-IP2RegionResources={command=1, loader=1} xdb=ready regionErrors=0 chats=0 chatBlocked=0 customCommands=0 boards=50 engineUsers=50 pending=0 actionsOk=231 denied=60 failed=0 cancelled=0 menus=15 opens=127 clicks=176 blocked=0 npcClicks=26 hotbarUses=39 returns=0 switches=0 hidden=0 workingSetBytes=167522304 heapUsedMiB=31 heapMaxMiB=154 directBytes=60 threads=23 rescues=0 unloaded=32 tickMs=0.457 listeners=3 entities=55 chunks=49"
+    },
+    {
+      "time": 1797678596431,
+      "residentMiB": 162.359375,
+      "diagnostics": "DIAGNOSTICS ready=true maintenance=false online=50 reserved=50 queue=0 generation=2 rejected=2 dbHealthy=true network=disabled pressure=0 displayFactor=1 pressureSamples=2 samplePeakBytes=170106880 sceneParts=3 sceneCreated=5 scenePins=1 routes=2 extensions=2 extErrors=0 isolated=0 FCL-GSitResources={command=5, loader=1} poses=0 chairs=0 poseChanges=0 rideRequests=0 FCL-IP2RegionResources={command=1, loader=1} xdb=ready regionErrors=0 chats=0 chatBlocked=0 customCommands=0 boards=50 engineUsers=50 pending=0 actionsOk=231 denied=60 failed=0 cancelled=0 menus=15 opens=127 clicks=176 blocked=0 npcClicks=26 hotbarUses=39 returns=0 switches=0 hidden=0 workingSetBytes=170246144 heapUsedMiB=44 heapMaxMiB=154 directBytes=60 threads=26 rescues=0 unloaded=32 tickMs=1.7477 listeners=3 entities=55 chunks=87"
+    },
+    {
+      "time": 1797678597484,
+      "residentMiB": 162.66796875,
+      "diagnostics": "DIAGNOSTICS ready=true maintenance=false online=50 reserved=50 queue=0 generation=2 rejected=2 dbHealthy=true network=disabled pressure=0 displayFactor=1 pressureSamples=3 samplePeakBytes=170328064 sceneParts=3 sceneCreated=5 scenePins=1 routes=2 extensions=2 extErrors=0 isolated=0 FCL-GSitResources={command=5, loader=1} poses=0 chairs=0 poseChanges=0 rideRequests=0 FCL-IP2RegionResources={command=1, loader=1} xdb=ready regionErrors=0 chats=0 chatBlocked=0 customCommands=0 boards=50 engineUsers=50 pending=0 actionsOk=231 denied=60 failed=0 cancelled=0 menus=15 opens=127 clicks=176 blocked=0 npcClicks=26 hotbarUses=39 returns=0 switches=0 hidden=0 workingSetBytes=170569728 heapUsedMiB=33 heapMaxMiB=154 directBytes=60 threads=26 rescues=0 unloaded=32 tickMs=1.0326 listeners=3 entities=55 chunks=89"
+    },
+    {
+      "time": 1797678598538,
+      "residentMiB": 163.00390625,
+      "diagnostics": "DIAGNOSTICS ready=true maintenance=false online=50 reserved=50 queue=0 generation=2 rejected=2 dbHealthy=true network=disabled pressure=0 displayFactor=1 pressureSamples=3 samplePeakBytes=170328064 sceneParts=3 sceneCreated=5 scenePins=1 routes=2 extensions=2 extErrors=0 isolated=0 FCL-GSitResources={command=5, loader=1} poses=0 chairs=0 poseChanges=0 rideRequests=0 FCL-IP2RegionResources={command=1, loader=1} xdb=ready regionErrors=0 chats=0 chatBlocked=0 customCommands=0 boards=50 engineUsers=50 pending=0 actionsOk=231 denied=60 failed=0 cancelled=0 menus=15 opens=127 clicks=176 blocked=0 npcClicks=26 hotbarUses=39 returns=0 switches=0 hidden=0 workingSetBytes=170921984 heapUsedMiB=43 heapMaxMiB=154 directBytes=60 threads=26 rescues=0 unloaded=32 tickMs=0.8438 listeners=3 entities=55 chunks=113"
+    },
+    {
+      "time": 1797678599591,
+      "residentMiB": 163.32421875,
+      "diagnostics": "DIAGNOSTICS ready=true maintenance=false online=50 reserved=50 queue=0 generation=2 rejected=2 dbHealthy=true network=disabled pressure=0 displayFactor=1 pressureSamples=3 samplePeakBytes=170328064 sceneParts=3 sceneCreated=5 scenePins=1 routes=2 extensions=2 extErrors=0 isolated=0 FCL-GSitResources={command=5, loader=1} poses=0 chairs=0 poseChanges=0 rideRequests=0 FCL-IP2RegionResources={command=1, loader=1} xdb=ready regionErrors=0 chats=0 chatBlocked=0 customCommands=0 boards=50 engineUsers=50 pending=0 actionsOk=231 denied=60 failed=0 cancelled=0 menus=15 opens=127 clicks=176 blocked=0 npcClicks=26 hotbarUses=39 returns=0 switches=0 hidden=0 workingSetBytes=171257856 heapUsedMiB=39 heapMaxMiB=154 directBytes=60 threads=26 rescues=0 unloaded=32 tickMs=0.8047 listeners=3 entities=55 chunks=159"
+    },
+    {
+      "time": 1797678600644,
+      "residentMiB": 161.9921875,
+      "diagnostics": "DIAGNOSTICS ready=true maintenance=false online=50 reserved=50 queue=0 generation=2 rejected=2 dbHealthy=true network=disabled pressure=0 displayFactor=1 pressureSamples=3 samplePeakBytes=170328064 sceneParts=3 sceneCreated=5 scenePins=1 routes=2 extensions=2 extErrors=0 isolated=0 FCL-GSitResources={command=5, loader=1} poses=0 chairs=0 poseChanges=0 rideRequests=0 FCL-IP2RegionResources={command=1, loader=1} xdb=ready regionErrors=0 chats=0 chatBlocked=0 customCommands=0 boards=50 engineUsers=50 pending=0 actionsOk=231 denied=60 failed=0 cancelled=0 menus=15 opens=127 clicks=176 blocked=0 npcClicks=26 hotbarUses=39 returns=0 switches=0 hidden=0 workingSetBytes=169861120 heapUsedMiB=47 heapMaxMiB=154 directBytes=60 threads=26 rescues=0 unloaded=32 tickMs=0.7389 listeners=3 entities=55 chunks=159"
+    },
+    {
+      "time": 1797678601700,
+      "residentMiB": 162.11328125,
+      "diagnostics": "DIAGNOSTICS ready=true maintenance=false online=50 reserved=50 queue=0 generation=2 rejected=2 dbHealthy=true network=disabled pressure=0 displayFactor=1 pressureSamples=3 samplePeakBytes=170328064 sceneParts=3 sceneCreated=5 scenePins=1 routes=2 extensions=2 extErrors=0 isolated=0 FCL-GSitResources={command=5, loader=1} poses=0 chairs=0 poseChanges=0 rideRequests=0 FCL-IP2RegionResources={command=1, loader=1} xdb=ready regionErrors=0 chats=0 chatBlocked=0 customCommands=0 boards=50 engineUsers=50 pending=0 actionsOk=231 denied=60 failed=0 cancelled=0 menus=15 opens=127 clicks=176 blocked=0 npcClicks=26 hotbarUses=39 returns=0 switches=0 hidden=0 workingSetBytes=169988096 heapUsedMiB=35 heapMaxMiB=154 directBytes=60 threads=26 rescues=0 unloaded=32 tickMs=1.1643 listeners=3 entities=55 chunks=159"
+    },
+    {
+      "time": 1797678602757,
+      "residentMiB": 162.1953125,
+      "diagnostics": "DIAGNOSTICS ready=true maintenance=false online=50 reserved=50 queue=0 generation=2 rejected=2 dbHealthy=true network=disabled pressure=0 displayFactor=1 pressureSamples=4 samplePeakBytes=170328064 sceneParts=3 sceneCreated=5 scenePins=1 routes=2 extensions=2 extErrors=0 isolated=0 FCL-GSitResources={command=5, loader=1} poses=0 chairs=0 poseChanges=0 rideRequests=0 FCL-IP2RegionResources={command=1, loader=1} xdb=ready regionErrors=0 chats=0 chatBlocked=0 customCommands=0 boards=50 engineUsers=50 pending=0 actionsOk=231 denied=60 failed=0 cancelled=0 menus=15 opens=127 clicks=176 blocked=0 npcClicks=26 hotbarUses=39 returns=0 switches=0 hidden=0 workingSetBytes=170074112 heapUsedMiB=42 heapMaxMiB=154 directBytes=60 threads=26 rescues=0 unloaded=68 tickMs=0.7216 listeners=3 entities=55 chunks=126"
+    },
+    {
+      "time": 1797678603813,
+      "residentMiB": 162.19921875,
+      "diagnostics": "DIAGNOSTICS ready=true maintenance=false online=50 reserved=50 queue=0 generation=2 rejected=2 dbHealthy=true network=disabled pressure=0 displayFactor=1 pressureSamples=4 samplePeakBytes=170328064 sceneParts=3 sceneCreated=5 scenePins=1 routes=2 extensions=2 extErrors=0 isolated=0 FCL-GSitResources={command=5, loader=1} poses=0 chairs=0 poseChanges=0 rideRequests=0 FCL-IP2RegionResources={command=1, loader=1} xdb=ready regionErrors=0 chats=0 chatBlocked=0 customCommands=0 boards=50 engineUsers=50 pending=0 actionsOk=233 denied=60 failed=0 cancelled=0 menus=13 opens=128 clicks=177 blocked=0 npcClicks=27 hotbarUses=39 returns=0 switches=0 hidden=0 workingSetBytes=170078208 heapUsedMiB=47 heapMaxMiB=154 directBytes=60 threads=26 rescues=0 unloaded=68 tickMs=1.2149 listeners=3 entities=55 chunks=126"
+    },
+    {
+      "time": 1797678604865,
+      "residentMiB": 162.23828125,
+      "diagnostics": "DIAGNOSTICS ready=true maintenance=false online=50 reserved=50 queue=0 generation=2 rejected=2 dbHealthy=true network=disabled pressure=0 displayFactor=1 pressureSamples=4 samplePeakBytes=170328064 sceneParts=3 sceneCreated=5 scenePins=1 routes=2 extensions=2 extErrors=0 isolated=0 FCL-GSitResources={command=5, loader=1} poses=0 chairs=0 poseChanges=0 rideRequests=0 FCL-IP2RegionResources={command=1, loader=1} xdb=ready regionErrors=0 chats=0 chatBlocked=0 customCommands=0 boards=50 engineUsers=50 pending=0 actionsOk=239 denied=63 failed=0 cancelled=0 menus=16 opens=134 clicks=183 blocked=0 npcClicks=29 hotbarUses=40 returns=0 switches=0 hidden=0 workingSetBytes=170119168 heapUsedMiB=35 heapMaxMiB=154 directBytes=60 threads=26 rescues=0 unloaded=72 tickMs=1.3277 listeners=3 entities=55 chunks=122"
+    },
+    {
+      "time": 1797678605923,
+      "residentMiB": 162.25,
+      "diagnostics": "DIAGNOSTICS ready=true maintenance=false online=50 reserved=50 queue=0 generation=2 rejected=2 dbHealthy=true network=disabled pressure=0 displayFactor=1 pressureSamples=4 samplePeakBytes=170328064 sceneParts=3 sceneCreated=5 scenePins=1 routes=2 extensions=2 extErrors=0 isolated=0 FCL-GSitResources={command=5, loader=1} poses=0 chairs=0 poseChanges=0 rideRequests=0 FCL-IP2RegionResources={command=1, loader=1} xdb=ready regionErrors=0 chats=0 chatBlocked=0 customCommands=0 boards=50 engineUsers=50 pending=0 actionsOk=256 denied=68 failed=0 cancelled=0 menus=19 opens=148 clicks=199 blocked=0 npcClicks=32 hotbarUses=43 returns=0 switches=0 hidden=0 workingSetBytes=170131456 heapUsedMiB=40 heapMaxMiB=154 directBytes=60 threads=26 rescues=0 unloaded=72 tickMs=1.222 listeners=3 entities=55 chunks=122"
+    },
+    {
+      "time": 1797678606977,
+      "residentMiB": 162.26171875,
+      "diagnostics": "DIAGNOSTICS ready=true maintenance=false online=50 reserved=50 queue=0 generation=2 rejected=2 dbHealthy=true network=disabled pressure=0 displayFactor=1 pressureSamples=4 samplePeakBytes=170328064 sceneParts=3 sceneCreated=5 scenePins=1 routes=2 extensions=2 extErrors=0 isolated=0 FCL-GSitResources={command=5, loader=1} poses=0 chairs=0 poseChanges=0 rideRequests=0 FCL-IP2RegionResources={command=1, loader=1} xdb=ready regionErrors=0 chats=0 chatBlocked=0 customCommands=0 boards=50 engineUsers=50 pending=0 actionsOk=276 denied=79 failed=0 cancelled=0 menus=15 opens=156 clicks=226 blocked=5 npcClicks=35 hotbarUses=44 returns=0 switches=0 hidden=0 workingSetBytes=170143744 heapUsedMiB=47 heapMaxMiB=154 directBytes=60 threads=26 rescues=0 unloaded=110 tickMs=1.2882 listeners=3 entities=55 chunks=84"
+    },
+    {
+      "time": 1797678608032,
+      "residentMiB": 162.33984375,
+      "diagnostics": "DIAGNOSTICS ready=true maintenance=false online=50 reserved=50 queue=0 generation=2 rejected=2 dbHealthy=true network=disabled pressure=0 displayFactor=1 pressureSamples=5 samplePeakBytes=170328064 sceneParts=3 sceneCreated=5 scenePins=1 routes=2 extensions=2 extErrors=0 isolated=0 FCL-GSitResources={command=5, loader=1} poses=0 chairs=0 poseChanges=0 rideRequests=0 FCL-IP2RegionResources={command=1, loader=1} xdb=ready regionErrors=0 chats=0 chatBlocked=0 customCommands=0 boards=50 engineUsers=50 pending=0 actionsOk=309 denied=88 failed=0 cancelled=0 menus=16 opens=178 clicks=258 blocked=5 npcClicks=39 hotbarUses=50 returns=0 switches=0 hidden=0 workingSetBytes=170225664 heapUsedMiB=34 heapMaxMiB=154 directBytes=60 threads=26 rescues=0 unloaded=110 tickMs=1.1852 listeners=3 entities=55 chunks=84"
+    },
+    {
+      "time": 1797678609089,
+      "residentMiB": 162.36328125,
+      "diagnostics": "DIAGNOSTICS ready=true maintenance=false online=50 reserved=50 queue=0 generation=2 rejected=2 dbHealthy=true network=disabled pressure=0 displayFactor=1 pressureSamples=5 samplePeakBytes=170328064 sceneParts=3 sceneCreated=5 scenePins=1 routes=2 extensions=2 extErrors=0 isolated=0 FCL-GSitResources={command=5, loader=1} poses=0 chairs=0 poseChanges=0 rideRequests=0 FCL-IP2RegionResources={command=1, loader=1} xdb=ready regionErrors=0 chats=0 chatBlocked=0 customCommands=0 boards=50 engineUsers=50 pending=0 actionsOk=343 denied=100 failed=0 cancelled=0 menus=16 opens=202 clicks=292 blocked=5 npcClicks=44 hotbarUses=57 returns=0 switches=0 hidden=0 workingSetBytes=170250240 heapUsedMiB=41 heapMaxMiB=154 directBytes=60 threads=26 rescues=0 unloaded=111 tickMs=1.1575 listeners=3 entities=55 chunks=83"
+    },
+    {
+      "time": 1797678610140,
+      "residentMiB": 162.3359375,
+      "diagnostics": "DIAGNOSTICS ready=true maintenance=false online=50 reserved=50 queue=0 generation=2 rejected=2 dbHealthy=true network=disabled pressure=0 displayFactor=1 pressureSamples=5 samplePeakBytes=170328064 sceneParts=3 sceneCreated=5 scenePins=1 routes=2 extensions=2 extErrors=0 isolated=0 FCL-GSitResources={command=5, loader=1} poses=0 chairs=0 poseChanges=0 rideRequests=0 FCL-IP2RegionResources={command=1, loader=1} xdb=ready regionErrors=0 chats=0 chatBlocked=0 customCommands=0 boards=50 engineUsers=50 pending=0 actionsOk=376 denied=111 failed=0 cancelled=0 menus=15 opens=224 clicks=325 blocked=5 npcClicks=48 hotbarUses=64 returns=0 switches=0 hidden=0 workingSetBytes=170221568 heapUsedMiB=46 heapMaxMiB=154 directBytes=60 threads=26 rescues=0 unloaded=111 tickMs=1.1349 listeners=3 entities=55 chunks=83"
+    },
+    {
+      "time": 1797678611185,
+      "residentMiB": 163.5234375,
+      "diagnostics": "DIAGNOSTICS ready=true maintenance=false online=50 reserved=50 queue=0 generation=2 rejected=2 dbHealthy=true network=disabled pressure=0 displayFactor=1 pressureSamples=5 samplePeakBytes=170328064 sceneParts=3 sceneCreated=5 scenePins=1 routes=2 extensions=2 extErrors=0 isolated=0 FCL-GSitResources={command=5, loader=1} poses=0 chairs=0 poseChanges=0 rideRequests=0 FCL-IP2RegionResources={command=1, loader=1} xdb=ready regionErrors=0 chats=0 chatBlocked=0 customCommands=0 boards=50 engineUsers=50 pending=0 actionsOk=407 denied=123 failed=0 cancelled=0 menus=14 opens=243 clicks=358 blocked=5 npcClicks=52 hotbarUses=70 returns=0 switches=0 hidden=0 workingSetBytes=171466752 heapUsedMiB=35 heapMaxMiB=154 directBytes=60 threads=26 rescues=0 unloaded=145 tickMs=0.8541 listeners=3 entities=55 chunks=49"
+    },
+    {
+      "time": 1797678612239,
+      "residentMiB": 163.58203125,
+      "diagnostics": "DIAGNOSTICS ready=true maintenance=false online=50 reserved=50 queue=25 generation=2 rejected=2 dbHealthy=true network=disabled pressure=0 displayFactor=1 pressureSamples=5 samplePeakBytes=170328064 sceneParts=3 sceneCreated=5 scenePins=1 routes=2 extensions=2 extErrors=0 isolated=0 FCL-GSitResources={command=5, loader=1} poses=0 chairs=0 poseChanges=0 rideRequests=0 FCL-IP2RegionResources={command=1, loader=1} xdb=ready regionErrors=0 chats=0 chatBlocked=0 customCommands=0 boards=50 engineUsers=50 pending=0 actionsOk=439 denied=132 failed=0 cancelled=0 menus=16 opens=265 clicks=388 blocked=5 npcClicks=57 hotbarUses=76 returns=0 switches=0 hidden=0 workingSetBytes=171528192 heapUsedMiB=41 heapMaxMiB=154 directBytes=60 threads=26 rescues=0 unloaded=145 tickMs=1.2044 listeners=3 entities=55 chunks=49"
+    }
+  ]
+}

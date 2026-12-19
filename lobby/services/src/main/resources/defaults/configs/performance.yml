@@ -1,0 +1,5 @@
+config-version: 1
+# 加载区块半径，整数 2～10。默认 3，重启生效。
+chunk-view-distance: 3
+# 实体可视半径（区块），整数 1～10。默认 2，重启生效。
+entity-view-distance: 2

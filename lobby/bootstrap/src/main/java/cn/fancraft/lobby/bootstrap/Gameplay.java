@@ -1,0 +1,582 @@
+package cn.fancraft.lobby.bootstrap;
+
+import cn.fancraft.lobby.api.PlayerStore;
+import cn.fancraft.lobby.api.StoredValue;
+import cn.fancraft.lobby.engine.*;
+import cn.fancraft.lobby.kernel.Sessions;
+import cn.fancraft.lobby.services.*;
+import net.kyori.adventure.sound.Sound;
+import net.kyori.adventure.bossbar.BossBar;
+import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.event.ClickEvent;
+import net.kyori.adventure.title.Title;
+import net.minestom.server.MinecraftServer;
+import net.minestom.server.particle.Particle;
+import net.minestom.server.network.packet.server.play.ParticlePacket;
+import net.minestom.server.entity.Player;
+import net.minestom.server.entity.PlayerHand;
+import net.minestom.server.entity.Entity;
+import net.minestom.server.network.packet.client.play.ClientClickWindowPacket;
+import net.minestom.server.inventory.AbstractInventory;
+import net.minestom.server.inventory.TransactionOption;
+import net.minestom.server.item.*;
+import net.minestom.server.sound.SoundEvent;
+import net.minestom.server.tag.Tag;
+import net.minestom.server.timer.TaskSchedule;
+import java.io.IOException;
+import java.nio.file.*;
+import java.util.*;
+
+import static cn.fancraft.lobby.engine.InteractionService.*;
+
+/** Minestom 与平台无关引擎之间的唯一执行适配器。配置 I/O 和存储 I/O 均在锁外。 */
+final class Gameplay implements AutoCloseable {
+    private static final Tag<String> ID=PlayerPanel.ID;
+    private static final String JOIN="fcl:action/join", DEMO="fcl:action/demo";
+    private static final PlanLoader.Registry REGISTRY=new PlanLoader.Registry() {
+        @Override public int stackLimit(String key) {
+            var m=Material.fromKey(key);
+            if (m==null || m==Material.AIR) return 0;
+            // 离线预检只核对材质是否存在。启动后由已初始化的组件注册表读取真实堆叠上限。
+            return MinecraftServer.process()==null?64:m.maxStackSize();
+        }
+        @Override public boolean sound(String key) { return SoundEvent.fromKey(key)!=null; }
+        @Override public boolean particle(String key) { return Particle.fromKey(key) instanceof Particle.Simple; }
+    };
+
+    static void initialize(Path root) throws IOException {
+        Path folder=Files.createDirectories(root.resolve("modules/shared"));
+        install(folder.resolve("engine.yml"),"/engine.yml");
+        install(folder.resolve("lobby.yml"),"/hub/lobby.yml");
+        for (String id:java.util.stream.Stream.concat(HubPlan.FILES.stream(),FeaturePlan.FILES.stream()).toList()) {
+            Path dir=Files.createDirectories(root.resolve("modules").resolve(id));
+            install(dir.resolve("config.yml"),"/hub/"+id+".yml");
+        }
+    }
+    private static void install(Path path,String resource) throws IOException {
+        if (!Files.exists(path)) try (var stream=Gameplay.class.getResourceAsStream(resource)) {
+            Files.copy(Objects.requireNonNull(stream),path);
+        }
+    }
+    record Content(Program program,HubPlan hub,FeaturePlan features) {}
+    static Content read(Path root) throws IOException {
+        return read(ConfigFiles.capture(root).files());
+    }
+    static Content read(Map<String,String> root) throws IOException {
+        Program program=PlanLoader.read(root,REGISTRY);
+        if (!program.groups().containsKey(JOIN)) throw new IllegalArgumentException("缺少 "+JOIN);
+        return new Content(program,HubPlan.read(root,program),FeaturePlan.read(root,program));
+    }
+
+    private final SqliteStore store;
+    private final Sessions<Player> sessions;
+    private final boolean local;
+    private final java.util.function.DoubleSupplier tps;
+    private final Map<UUID,User> users=new HashMap<>();
+    private final Map<String,StoredValue> global=new HashMap<>();
+    private volatile Settings config;
+    private final LobbyWorld world;
+    final Scene scene;
+    final Network network;
+    final Community community;
+    final Extensions extensions;
+    final Displays displays;
+    final Pressure pressure=new Pressure();
+    private int labelSeconds;
+    private HubPlan hub;
+    private Program program;
+    private boolean closed;
+    private long succeeded,denied,failed,cancelled;
+    private long opens,clicks,blocked,npcClicks,hotbarUses,returns,switches;
+
+    Gameplay(SqliteStore store,Sessions<Player> sessions,boolean local,Settings config,Content content,LobbyWorld world,
+             java.util.function.DoubleSupplier tps) {
+        this.store=store;
+        this.sessions=sessions;
+        this.local=local;
+        this.config=config;
+        this.program=content.program();
+        this.hub=content.hub();
+        this.world=world;
+        scene=new Scene(world);
+        network=new Network(store);
+        displays=new Displays(world,content.features());
+        community=new Community(this,content.features());
+        extensions=new Extensions(this,!local,config.boot().failureLimit());
+        this.tps=tps;
+    }
+
+    synchronized void requireSingleMenu(HubPlan next,String name) {
+        String id=name.startsWith("fcl:menu/")?name:"fcl:menu/"+name;
+        if (!hub.menus().containsKey(id) && !next.menus().containsKey(id)) throw new IllegalArgumentException("未知菜单");
+        var others=new HashSet<>(hub.menus().keySet());
+        others.addAll(next.menus().keySet());
+        others.remove(id);
+        if (!next.main().equals(hub.main()) || others.stream().anyMatch(k->!Objects.equals(hub.menus().get(k),next.menus().get(k))))
+            throw new IllegalArgumentException("同文件包含其他菜单变更，请使用 fcl reload menu");
+    }
+    synchronized boolean restartRequired(Content next) { return hub.restartRequired(next.hub()); }
+    int commandCooldown() { return config.commandCooldown(); }
+    synchronized void labels() { if (!closed && labelSeconds++%(1<<pressure.level())==0) scene.tick(); }
+    synchronized void replace(Settings settings,Content next,Set<String> changed,boolean refreshExtensions) {
+        if (closed) throw new IllegalStateException("大厅已关闭");
+        if (hub.restartRequired(next.hub())) throw new IllegalArgumentException("保护、显隐默认值或地图变更需要重启");
+        boolean engine=changed.contains("shared") || changed.contains("permissions");
+        boolean menu=engine || changed.contains("menu") || changed.contains("hotbar");
+        boolean commands=changed.contains("command") || changed.contains("permissions");
+        boolean entities=changed.contains("npc") || changed.contains("hologram");
+        Runnable updateCommands=()->community.update(next.features(),changed);
+        if (entities) scene.replace(next.hub(),this::shared,updateCommands);
+        else updateCommands.run();
+        if (changed.contains("scoreboard") || changed.contains("tablist") || changed.contains("time")) {
+            var views=views();
+            if (changed.contains("tablist")) views.forEach(v->v.clear(views));
+            else if (changed.contains("scoreboard")) views.forEach(Displays.View::clearBoard);
+            displays.replace(next.features());
+        }
+        config=settings;
+        if (engine) program=next.program();
+        hub=next.hub();
+        for (var user:users.values()) {
+            if (entities) user.npcReady.keySet().removeIf(Entity::isRemoved);
+            if (engine) {
+                user.engine.replace(program);
+                user.clearBar();
+            }
+            if (menu) user.panel.replace(hub,engine);
+            if (changed.contains("permissions")) user.refreshVisibility();
+            if (commands) user.player.refreshCommands();
+        }
+        if (refreshExtensions) extensions.each(cn.fancraft.lobby.api.FCLExtension::reload);
+    }
+    synchronized void enter(Player player,PlayerStore.Profile profile,Map<String,StoredValue> data) {
+        if (closed || !sessions.current(profile.id(),player)) return;
+        var old=users.put(profile.id(),new User(player,profile,data));
+        if (old!=null) old.close();
+        extensions.each(ext -> ext.join(player));
+        community.announce(player,users.get(profile.id()),true);
+        player.refreshCommands();
+    }
+    private List<Displays.View> views() {
+        return users.values().stream().filter(User::active).map(u->u.view).toList();
+    }
+    boolean permitted(Player p,String permission) {
+        return local?config.permissions().defaults().contains(permission):config.permissions().allowed(p.getUuid(),permission);
+    }
+    Player online(String name) {
+        for (User u:users.values()) if (u.active() && u.player.getUsername().equalsIgnoreCase(name)) return u.player;
+        return null;
+    }
+    User current(Player player) {
+        var u=users.get(player.getUuid());
+        return u!=null && u.player==player && u.active()?u:null;
+    }
+    synchronized void leave(Player player) {
+        var u=users.get(player.getUuid());
+        if (u!=null && u.player==player) {
+            community.announce(player,u,false);
+            users.remove(player.getUuid());
+            for (User viewer:users.values()) viewer.view.forget(player.getUuid());
+            u.close();
+        }
+    }
+    synchronized void welcome(Player player) {
+        var user=current(player);
+        if (user!=null) user.start(JOIN);
+    }
+    synchronized void stopWelcome() {
+        users.values().forEach(user -> user.engine.cancel(JOIN));
+    }
+    synchronized void demo(Player player) {
+        var user=current(player);
+        if (user==null || !user.allowed("fcl.demo")) {
+            denied++;
+            player.sendMessage(config.messages().denied());
+        } else user.start(DEMO);
+    }
+    synchronized boolean use(Player player,PlayerHand hand) {
+        var user=current(player);
+        if (user==null) return false;
+        String group=user.boundItem(hand,true);
+        return group!=null && user.router.route(new Input(player.getAliveTicks(),"item:"+group,hand==PlayerHand.OFF))!=Result.PASS;
+    }
+    synchronized void swing(Player player,PlayerHand hand) {
+        var user=current(player);
+        if (user==null) return;
+        String group=user.boundItem(hand,false);
+        if (group==null) return;
+        long sequence=player.getAliveTicks();
+        var generation=program;
+        // 等同一 tick 的实体攻击事件先仲裁，避免挥手再执行一次快捷栏动作。
+        player.scheduleNextTick(ignored -> {
+            synchronized (Gameplay.this) {
+                if (generation==program && current(player)==user && group.equals(user.boundItem(hand,false)))
+                    user.router.route(new Input(sequence,"item:"+group,hand==PlayerHand.OFF));
+            }
+        });
+    }
+    synchronized void command(Player player,String command) {
+        var user=current(player);
+        if (user==null) return;
+        switch (command) {
+            case "spawn" -> user.home();
+            case "menu" -> user.open(hub.main());
+            case "hide" -> user.visibility("hidden");
+            case "show" -> user.visibility("all");
+            case "visibility" -> user.toggle();
+            default -> throw new IllegalArgumentException();
+        }
+    }
+    synchronized void npc(Player player,Entity target,boolean right,PlayerHand hand) {
+        var user=current(player);
+        var def=scene.target(player,target);
+        if (user==null || def==null || player.getOpenInventory()!=null) return;
+        String action=PlayerPanel.action(def.actions(),right,player.isSneaking());
+        long now=System.nanoTime();
+        if (action==null || now<user.npcReady.getOrDefault(target,Long.MIN_VALUE)) return;
+        if (user.router.route(new Input(player.getAliveTicks(),"npc:"+action,hand==PlayerHand.OFF))==Result.HANDLED) {
+            npcClicks++;
+            user.npcReady.put(target,now+def.cooldown()*1_000_000);
+        }
+    }
+    synchronized void click(Player player,ClientClickWindowPacket packet) {
+        var user=current(player);
+        if (user==null) return;
+        String group=user.panel.select(packet);
+        if (group==null || user.router.route(new Input(player.getAliveTicks(),"gui:"+group,false))!=Result.HANDLED)
+            blocked++;
+        else clicks++;
+        user.panel.resync();
+    }
+    synchronized void release(Player player,AbstractInventory inventory) {
+        var user=users.get(player.getUuid());
+        if (user!=null && user.player==player) user.panel.released(inventory);
+    }
+    synchronized void tick() {
+        boolean refresh=network.tick();
+        extensions.tick();
+        displays.tick(views(),1<<pressure.level());
+        for (User user:users.values()) if (user.active()) {
+            user.panel.tick();
+            if (refresh) user.panel.refresh();
+        }
+    }
+    Object shared(String name) {
+        return switch (name) {
+            case "server_online" -> sessions.online();
+            case "server_max" -> config.boot().capacity();
+            case "server_tps" -> {
+                double value=tps.getAsDouble();
+                yield Double.isFinite(value)?value:null;
+            }
+            case "memory_used" -> (Runtime.getRuntime().totalMemory()-Runtime.getRuntime().freeMemory())>>20;
+            default -> network.read(name);
+        };
+    }
+    synchronized String diagnostics() {
+        return network.diagnostics()+pressure.diagnostics()+scene.diagnostics()+" routes="+community.routeCount()+extensions.diagnostics()+community.diagnostics()+
+            " boards="+users.values().stream().filter(u->u.view.enabled).count()+
+            " engineUsers="+users.size()+" pending="+users.values().stream().mapToInt(u -> u.engine.pending()).sum()+
+            " actionsOk="+succeeded+" denied="+denied+" failed="+failed+" cancelled="+cancelled+
+            " menus="+users.values().stream().filter(u -> u.panel.isOpen()).count()+" opens="+opens+
+            " clicks="+clicks+" blocked="+blocked+" npcClicks="+npcClicks+" hotbarUses="+hotbarUses+
+            " returns="+returns+" switches="+switches+" hidden="+users.values().stream().filter(u -> u.visibility.equals("hidden")).count();
+    }
+    @Override public synchronized void close() {
+        closed=true;
+        users.values().forEach(User::close);
+        users.clear();
+        global.clear();
+        network.close();
+        extensions.close();
+        community.close();
+    }
+
+    private record Alarm(long tick,long nanos,Runnable callback) {}
+    final class User implements Engine.Actor {
+        final Displays.View view;
+        String argument;
+        private final Player player;
+        private final PlayerStore.Profile profile;
+        private final long connected=System.nanoTime();
+        private final Engine engine;
+        private final Variables.Frame values;
+        private final PlayerPanel panel;
+        private final Map<Entity,Long> npcReady=new HashMap<>();
+        private volatile String visibility;
+        private long switchAt=Long.MIN_VALUE,homeAt=Long.MIN_VALUE;
+        private final InteractionService router=new InteractionService();
+        private final List<Alarm> alarms=new ArrayList<>();
+        private boolean ticking;
+        private BossBar bar;
+        private Runnable dismiss;
+
+        void clearBar() {
+            if (bar==null) return;
+            dismiss.run();
+            if (player.isOnline()) player.hideBossBar(bar);
+            dismiss=null;
+            bar=null;
+        }
+
+        void close() {
+            view.clearBoard();
+            extensions.each(ext -> ext.leave(player));
+            community.leave(player);
+            panel.close();
+            clearBar();
+            engine.close();
+            alarms.clear();
+        }
+
+        User(Player player,PlayerStore.Profile profile,Map<String,StoredValue> data) {
+            this.player=player;
+            this.profile=profile;
+            var vars=new Variables(global,data,(key,value) -> {
+                if (!store.healthy()) throw new IllegalStateException("存储异常");
+                var future=store.variable(profile.id(),key,value);
+                future.exceptionally(ex -> { Lobby.CONTROL.error("持久变量写入失败",ex); return null; });
+                if (future.isCompletedExceptionally()) throw new IllegalStateException("变量写入被拒绝");
+            });
+            engine=new Engine(this,vars,program);
+            values=vars.new Frame();
+            Object saved=values.get(Variables.Key.parse("player.hub_visibility"),now());
+            visibility=saved instanceof String mode && Set.of("all","hidden","admins").contains(mode)?mode:hub.visibility();
+            refreshVisibility();
+            panel=new PlayerPanel(player,engine,hub,this::allowed);
+            view=displays.new View(player,engine::render,this::visible,!Boolean.FALSE.equals(preference("sidebar")));
+            router.register(Priority.SECURITY,input -> {
+                if (!active()) return Result.DENY;
+                if (input.target().startsWith("gui:") || input.target().startsWith("npc:")) return Result.PASS;
+                return player.getOpenInventory()==null && input.target().startsWith("item:")?Result.PASS:Result.DENY;
+            });
+            router.register(Priority.GUI,input -> {
+                if (!input.target().startsWith("gui:")) return Result.PASS;
+                start(input.target().substring(4),true);
+                return Result.HANDLED;
+            });
+            router.register(Priority.NPC,input -> {
+                if (!input.target().startsWith("npc:")) return Result.PASS;
+                start(input.target().substring(4));
+                return Result.HANDLED;
+            });
+            router.register(Priority.HOTBAR,input -> {
+                String group=input.target().substring(5);
+                hotbarUses++;
+                start(group);
+                return Result.HANDLED;
+            });
+        }
+
+        String boundItem(PlayerHand hand,boolean right) {
+            var stack=player.getItemInHand(hand);
+            String id=stack.getTag(ID);
+            if (id==null) return null;
+            String bound=hub.hotbar().get(hand==PlayerHand.OFF?45:(int)player.getHeldSlot());
+            if (bound!=null && !bound.equals(id)) return null;
+            var item=program.items().get(id);
+            if (item==null || stack.material()!=Material.fromKey(item.material())) return null;
+            return item.action(right,player.isSneaking());
+        }
+        Component render(Template template) { return engine.render(template); }
+        boolean matches(Program.Rule rule) { return engine.matches(rule); }
+        Object preference(String key) {
+            return values.get(Variables.Key.parse("player."+key),now());
+        }
+        void preference(String key,boolean value) {
+            values.write(Variables.Key.parse("player."+key),"set",value,0,now());
+        }
+        boolean visible(Player target) {
+            return target==player || visibility.equals("all") ||
+                    visibility.equals("admins") && !local && config.permissions().admins().contains(target.getUuid());
+        }
+        void refreshVisibility() {
+            player.updateViewerRule(other -> !(other instanceof Player target) || visible(target));
+        }
+        boolean toggle() {
+            return visibility(switch (visibility) {
+                case "all" -> "hidden";
+                case "hidden" -> "admins";
+                default -> "all";
+            });
+        }
+        boolean visibility(String mode) {
+            long now=System.nanoTime();
+            if (now<switchAt) return false;
+            switchAt=now+500_000_000L;
+            values.write(Variables.Key.parse("player.hub_visibility"),"set",mode,0,System.currentTimeMillis());
+            visibility=mode;
+            refreshVisibility();
+            panel.close();
+            panel.equip(true);
+            player.sendActionBar(Component.text("玩家可见范围 · "+read("visibility")));
+            switches++;
+            return true;
+        }
+        boolean home() {
+            long now=System.nanoTime();
+            if (now<homeAt || !world.safe(world.spawn)) return false;
+            homeAt=now+500_000_000L;
+            panel.close();
+            player.teleport(world.spawn);
+            returns++;
+            return true;
+        }
+        boolean open(String id) {
+            if (!panel.open(id,true)) return false;
+            opens++;
+            return true;
+        }
+        void start(String group) { start(group,false); }
+        void start(String group,boolean menu) {
+            engine.start(group,menu).thenAccept(result -> {
+                switch (result) {
+                    case SUCCESS -> succeeded++;
+                    case DENIED -> denied++;
+                    case CANCELLED -> cancelled++;
+                    default -> {
+                        failed++;
+                        Lobby.CONTROL.warn("动作组 {} 已终止 {}",group,result);
+                    }
+                }
+            });
+        }
+        @Override public boolean active() {
+            return !closed && player.isOnline() && sessions.current(profile.id(),player) && store.healthy();
+        }
+        @Override public boolean allowed(String permission) {
+            return local?config.permissions().defaults().contains(permission):
+                    config.permissions().allowed(profile.id(),permission);
+        }
+
+        @Override public Object read(String key) {
+            return switch (key) {
+                case "player_name" -> profile.name();
+                case "last_server" -> profile.lastServer();
+                case "argument" -> argument;
+                case "player_country","player_province","player_city","player_isp" -> extensions.placeholder(player,key);
+                case "visibility" -> switch (visibility) {
+                    case "all" -> "全部";
+                    case "admins" -> "仅管理员";
+                    default -> "隐藏";
+                };
+                case "player_uuid" -> profile.id().toString();
+                case "player_mode" -> player.getGameMode().name();
+                case "player_ping" -> player.getLatency();
+                case "player_version" -> MinecraftServer.PROTOCOL_VERSION;
+                case "player_visits" -> profile.visits();
+                case "player_playtime" -> (profile.totalMillis()+(System.nanoTime()-connected)/1_000_000)/1000;
+                case "world" -> "lobby";
+                case "x" -> player.getPosition().x();
+                case "y" -> player.getPosition().y();
+                case "z" -> player.getPosition().z();
+                case "hand" -> player.getItemInMainHand().getTag(ID);
+                case "welcome" -> config.messages().welcome().replace("{visits}",Long.toString(profile.visits()))
+                        .replace("{name}",profile.name());
+                default -> key.startsWith("ext_")?extensions.placeholder(player,key):
+                        key.startsWith("inventory:")?inventory(key.substring(10)):shared(key);
+            };
+        }
+        private Integer inventory(String id) {
+            if (!program.items().containsKey(id)) return null;
+            int count=0;
+            for (var stack:player.getInventory().getItemStacks())
+                if (id.equals(stack.getTag(ID))) count+=stack.amount();
+            return count;
+        }
+
+        @Override public boolean effect(String action,String target,Component text,Program.RenderedItem item) {
+            switch (action) {
+                case "message" -> player.sendMessage(text);
+                case "actionbar" -> player.sendActionBar(text);
+                case "title" -> player.showTitle(Title.title(text,Component.empty()));
+                case "subtitle" -> player.showTitle(Title.title(Component.empty(),text));
+                case "bossbar" -> {
+                    clearBar();
+                    bar=BossBar.bossBar(text,1,BossBar.Color.BLUE,BossBar.Overlay.PROGRESS);
+                    dismiss=later(new Engine.Delay(Long.parseLong(target),false),this::clearBar);
+                    player.showBossBar(bar);
+                }
+                case "particle" -> {
+                    if (pressure.level()==2) return true;
+                    var p=player.getPosition().add(0,1,0);
+                    player.sendPacket(new ParticlePacket(Objects.requireNonNull(Particle.fromKey(target)),
+                            p.x(),p.y(),p.z(),0.15f,0.15f,0.15f,0,3));
+                }
+                case "teleport" -> {
+                    if (!allowed("fcl.action.teleport")) return false;
+                    String[] pos=target.split(",");
+                    var point=player.getPosition().withCoord(Double.parseDouble(pos[0]),Double.parseDouble(pos[1]),Double.parseDouble(pos[2]));
+                    if (player.getInstance()!=world.instance || !world.safe(point)) return false;
+                    player.teleport(point);
+                }
+                case "sound" -> player.playSound(Sound.sound(Objects.requireNonNull(SoundEvent.fromKey(target)),Sound.Source.MASTER,1,1));
+                case "link" -> player.sendMessage(Component.text(target).clickEvent(ClickEvent.openUrl(target)));
+                case "broadcast" -> {
+                    if (!allowed("fcl.action.broadcast")) return false;
+                    MinecraftServer.getConnectionManager().getOnlinePlayers().forEach(p -> p.sendMessage(text));
+                }
+                case "give" -> {
+                    if (!allowed("fcl.action.give")) return false;
+                    return player.getInventory().addItemStack(stack(item),TransactionOption.ALL_OR_NOTHING);
+                }
+                case "remove" -> {
+                    if (!allowed("fcl.action.remove")) return false;
+                    var inv=player.getInventory();
+                    if (inventory(item.id())<item.count()) return false;
+                    int left=item.count();
+                    for (int i=0;i<inv.getSize() && left>0;i++) {
+                        var found=inv.getItemStack(i);
+                        if (!item.id().equals(found.getTag(ID))) continue;
+                        int take=Math.min(left,found.amount());
+                        inv.setItemStack(i,found.amount()==take?ItemStack.AIR:found.withAmount(found.amount()-take));
+                        left-=take;
+                    }
+                    return left==0;
+                }
+                case "connect" -> { return network.connect(player,target.equals("last")?profile.lastServer():target); }
+                case "close-menu" -> panel.close();
+                case "open-menu" -> { return open(target); }
+                case "menu-back" -> { return panel.back(); }
+                case "spawn" -> { return home(); }
+                case "visibility" -> { return toggle(); }
+                default -> { return false; }
+            }
+            return true;
+        }
+
+        // 共享玩家 tick，只在有挂起动作时续订一次，取消即可释放闭包。
+        @Override public Runnable later(Engine.Delay delay,Runnable callback) {
+            var alarm=delay.ticks()?new Alarm(player.getAliveTicks()+delay.amount(),0,callback):
+                    new Alarm(-1,nanos()+delay.amount()*1_000_000,callback);
+            alarms.add(alarm);
+            if (!ticking) schedule();
+            return () -> alarms.remove(alarm);
+        }
+        private void schedule() {
+            ticking=true;
+            player.scheduler().buildTask(() -> {
+                synchronized (Gameplay.this) {
+                    for (var alarm:List.copyOf(alarms)) {
+                        if ((alarm.tick()>=0?player.getAliveTicks()>=alarm.tick():nanos()-alarm.nanos()>=0)
+                                && alarms.remove(alarm)) alarm.callback().run();
+                    }
+                    ticking=false;
+                    if (!alarms.isEmpty()) schedule();
+                }
+            }).delay(TaskSchedule.nextTick()).schedule();
+        }
+        @Override public void failure(String group,RuntimeException cause) {
+            Lobby.CONTROL.error("动作执行失败 {}",group,cause);
+        }
+    }
+
+    static ItemStack stack(Program.RenderedItem item) {
+        var stack=ItemStack.of(Objects.requireNonNull(Material.fromKey(item.material())),item.count()).withTag(ID,item.id());
+        if (item.name()!=null) stack=stack.withCustomName(item.name());
+        if (item.model()!=null) stack=stack.withItemModel(item.model());
+        if (item.modelData()!=null)
+            stack=stack.withCustomModelData(List.of(item.modelData().floatValue()),List.of(),List.of(),List.of());
+        return stack.withLore(item.lore()).withGlowing(item.glow());
+    }
+}

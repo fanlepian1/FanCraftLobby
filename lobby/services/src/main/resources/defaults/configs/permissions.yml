@@ -1,0 +1,6 @@
+config-version: 1
+# 管理员 UUID 字符串列表。默认空，例 ["00000000-0000-0000-0000-000000000001"]。
+# 控制台 fcl reload 可重载。本机离线测试模式不授予管理员权限。
+administrators: []
+# 默认精确授权的节点列表，例 ["fcl.status"]。不支持通配符。可重载。
+default-permissions: []

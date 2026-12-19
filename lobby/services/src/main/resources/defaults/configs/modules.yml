@@ -1,0 +1,10 @@
+config-version: 1
+# 以下均为布尔值，重启生效。运行中可用 fcl module enable/disable 临时覆盖。
+# 默认开启欢迎消息，读取入厅次数。
+welcome: true
+# 默认开启统计。关闭后诊断不再提供 tick 样本。
+monitor: true
+# 默认开启管理员状态命令，依赖 monitor。
+status: true
+# 可选模块事件连续失败的熔断阈值，1～100，默认 3，重启生效。
+failure-limit: 3

@@ -1,0 +1,13 @@
+config-version: 1
+routes:
+  - name: hub
+    aliases: [lobby]
+    action: fcl:action/home
+    cooldown-ms: 1500
+    delay-ms: 1000
+    cancel-on-move: true
+  - name: servers
+    aliases: [listservers]
+    action: fcl:action/servers
+    cooldown-ms: 500
+    delay-ms: 0

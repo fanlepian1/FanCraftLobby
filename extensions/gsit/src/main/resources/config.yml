@@ -1,0 +1,13 @@
+sit: true
+lay: true
+crawl: true
+spin: true
+stairs: true
+slabs: true
+ride: true
+# consent 逐次征求同意，allow / deny 按偏好决定，direct 直接骑乘，仍尊重明确拒绝。
+policy: consent
+max-layers: 3
+cooldown-ms: 600
+# [x, y, z, 高度偏移, yaw]，按所点击的方块定位。
+chairs: []

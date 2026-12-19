@@ -1,0 +1,57 @@
+// Build a clean Dev archive from explicit inputs. Never copy live configuration or IP databases.
+import {execFileSync} from 'node:child_process';
+import {mkdirSync,copyFileSync,readFileSync,writeFileSync,mkdtempSync,cpSync} from 'node:fs';
+import {resolve,dirname,join} from 'node:path';
+import {createHash} from 'node:crypto';
+import assert from 'node:assert/strict';
+
+const v08=process.argv.includes('--v08');
+const current=v08||process.argv.includes('--v07');
+const version=v08?'0.8.0':current?'0.7.0':'0.6.0', out=resolve('build/distributions');
+const cache=v08?'cache/acceptance':current?'cache/governance':'cache/features';
+mkdirSync(cache,{recursive:true});
+const staging=mkdtempSync(resolve(cache,'release-'));
+const results=[];
+for(const [name,folder] of Object.entries({
+  FanCraftLobby:'lobby','FCL-GSit':'lobby/extensions','FCL-IP2Region':'lobby/extensions',
+  FanCraftVelocity:'velocity/plugins','FanCraftBridge-Paper':'paper/plugins',
+  'FanCraftBridge-Fabric':'fabric/mods','FanCraftLobby-API':'sdk'
+})){
+  const file=name+'-'+version+'.jar';
+  const source=join(folder==='sdk'?'lobby/api/build/libs':out,file);
+  const dest=folder+'/'+file;
+  const content=execFileSync('jar',['tf',source],{encoding:'utf8',maxBuffer:8388608}).split(/\r?\n/);
+  const forbidden=/^(org\/bukkit|net\/fabricmc|com\/velocitypowered|org\/junit|cn\/fancraft\/bench)\/|\.(db|secret|xdb|hprof)$/;
+  assert.ok(!content.some(n=>forbidden.test(n)),name);
+  if(name==='FanCraftLobby') assert.ok(!content.some(n=>/^(cn\/fancraft\/(gsit|ip2region)|org\/lionsoul)\//.test(n)));
+  if(name.startsWith('FCL-')){
+    assert.ok(content.includes('fclextension.yml'));
+    assert.ok(!content.some(n=>/^(net\/minestom|cn\/fancraft\/lobby|org\/yaml)\//.test(n)));
+  }
+  mkdirSync(join(staging,folder),{recursive:true});
+  copyFileSync(source,join(staging,dest));
+  results.push(createHash('sha256').update(readFileSync(source)).digest('hex')+'  '+dest);
+}
+if(v08){
+  const dest=join(staging,'sdk/acceptance');
+  mkdirSync(dest,{recursive:true});
+  for(const source of ['build/poc/lib/load.jar','works/poc/Fixture.java',
+          ...['setup','world','run','report','matrix','audit','report.test'].map(n=>'works/acceptance/'+n+'.mjs')]){
+    const file=source.split('/').pop();
+    copyFileSync(source,join(dest,file));
+    results.push(createHash('sha256').update(readFileSync(source)).digest('hex')+'  sdk/acceptance/'+file);
+  }
+}
+writeFileSync(join(staging,'SHA256.txt'),results.join('\n')+'\n');
+for(const name of ['docs','velocity/src/main/resources/servers.yml','lobby/bootstrap/src/main/resources/hub']){
+  mkdirSync(dirname(join(staging,name)),{recursive:true});
+  cpSync(name,join(staging,name),{recursive:true});
+}
+if(current){
+  cpSync('works/governance/example',join(staging,'sdk/example'),{recursive:true});
+  cpSync('lobby/services/src/main/resources/defaults/configs/security.yml',join(staging,'sdk/security-example.yml'));
+}
+writeFileSync(join(staging,'README.txt'),'FanCraftLobby '+version+' Dev · Java 25 · Minecraft 1.21.11\n先阅读 '+(v08?'docs/26-第八阶段部署与验收.md、':'')+(current?'docs/25-第七阶段运维与扩展.md、':'')+'docs/24-第六阶段大厅功能.md 和 docs/23-第五阶段跨服.md。\n仅部署各端的 JAR。标准大厅在 lobby/ 下，移除不需要的 extensions/*.jar 即可。\nIP2Region 数据库需另行配置。请勿把测试环境的离线登录配置用于生产。\n');
+const zip=join(out,'FanCraftLobby-'+version+'-dev.zip');
+execFileSync('jar',['--create','--no-manifest','--file',zip,'-C',staging,'.']);
+console.log('PASS package',zip,results.length,'artifacts');

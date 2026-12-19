@@ -1,0 +1,45 @@
+config-version: 1
+# 时区使用 Java ZoneId。仅在变更配置并成功执行 fcl reload 后生效。
+timezone: Asia/Shanghai
+# 默认入厅沿用 configs/messages.yml 的纯文本。演示需同时授予 fcl.demo 和 fcl.action.give。
+actions:
+  fcl:action/join:
+    - "message:%welcome%"
+  fcl:action/demo:
+    permission: fcl.demo
+    steps:
+      - {type: cooldown, key: demo, duration: 2s}
+      - type: condition
+        condition: fcl:condition/eligible
+        then:
+          - "give:fcl:item/compass"
+          - "message:<green>已发放指南针，右键查看大厅状态。"
+        else:
+          - "message:<gray>你已经有指南针了。"
+  fcl:action/inspect:
+    permission: fcl.demo
+    steps:
+      - {type: cooldown, key: inspect, duration: 1s}
+      - count
+      - {type: add, key: player.inspections, value: 1}
+      - "sound:UI_BUTTON_CLICK"
+      - "particle:happy_villager"
+      - "bossbar:<aqua>欢迎 %player_name%"
+      - "delay:2t"
+      - "call:fcl:action/summary"
+  fcl:action/summary:
+    - type: actionbar
+      text: "<gold>大厅 %server_online%/%server_max% <gray>· 已查看 %var_player_inspections% 次"
+conditions:
+  fcl:condition/eligible: {type: inventory, item: "fcl:item/compass", op: eq, value: 0}
+items:
+  fcl:item/base:
+    material: COMPASS
+    glow: true
+    name: "<aqua>大厅指南针"
+  fcl:item/compass:
+    extends: fcl:item/base
+    lore:
+      - "<gray>属于 %player_name%"
+      - "<yellow>右键查看大厅状态"
+    use: fcl:action/inspect

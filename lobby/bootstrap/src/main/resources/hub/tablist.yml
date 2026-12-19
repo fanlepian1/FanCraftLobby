@@ -1,0 +1,8 @@
+config-version: 1
+enabled: true
+interval-seconds: 2
+follow-visibility: true
+show-self: true
+headers: ["<gold><bold>FanCraft</bold> <white>· 主大厅"]
+footers: ["<gray>大厅 <aqua>%server_online%/%server_max% <dark_gray>│ <gray>全网 <aqua>%network_online%"]
+name: "<white>%player_name% <gray>· %player_ping%ms"

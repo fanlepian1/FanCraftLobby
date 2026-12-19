@@ -1,0 +1,7 @@
+<configuration>
+    <!-- 只读预检避免与正在运行的大厅争用日志。 -->
+    <appender name="console" class="ch.qos.logback.core.ConsoleAppender">
+        <encoder><charset>UTF-8</charset><pattern>%level %msg%n</pattern></encoder>
+    </appender>
+    <root level="WARN"><appender-ref ref="console"/></root>
+</configuration>

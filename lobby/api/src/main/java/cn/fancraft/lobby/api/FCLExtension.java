@@ -1,0 +1,48 @@
+package cn.fancraft.lobby.api;
+
+import java.nio.file.Path;
+import java.util.*;
+import java.util.function.BiConsumer;
+import net.minestom.server.coordinate.BlockVec;
+import net.minestom.server.entity.Player;
+
+/** Experimental, bound to the host Minestom build. Callbacks must not block the game thread. */
+public interface FCLExtension extends AutoCloseable {
+    interface Context {
+        /** 本扩展的稳定名称。注册只允许在 enable 期间进行。 */
+        String name();
+        Path directory();
+        boolean allowed(Player player,String permission);
+        /** 交由宿主在停用时逆序释放。返回的句柄可提前关闭，重复关闭无效。 */
+        Registration own(Runnable release);
+        /** 共享秒级调度器。回调不可执行阻塞 I/O。 */
+        Registration every(int seconds,Runnable callback);
+        /** 服务名在当前扩展内唯一。消费者须声明依赖，提供者不可用时得到空值。 */
+        void publish(String key,java.util.function.UnaryOperator<String> service);
+        Optional<String> query(String provider,String key,String input);
+        boolean trustedForwarding();
+        Map<String,Object> config();
+        void command(String name,String permission,BiConsumer<Player,String> action);
+        Object preference(Player player,String key);
+        void preference(Player player,String key,boolean value);
+        boolean visible(Player viewer,Player subject);
+        Player online(String name);
+    }
+    interface Registration extends AutoCloseable {
+        @Override void close();
+    }
+    /** 描述及静态配置预检。尚不能注册运行资源。 */
+    default void load(Map<String,Object> config) {}
+    void enable(Context context);
+    default void join(Player p) {}
+    default void leave(Player p) {}
+    default void reset(Player p) {}
+    default void shift(Player p) {}
+    default void block(Player p,BlockVec pos) {}
+    default void target(Player p,Player other) {}
+    default Object placeholder(Player p,String key) { return null; }
+    default void tick() {}
+    default void reload() {}
+    default String diagnostics() { return ""; }
+    @Override void close();
+}

@@ -1,0 +1,178 @@
+{
+  "sha256": "6d48cdf0c7bcf6eaa5abbad07ce7a2b7042001379f10c26fee66521f914eb47c",
+  "platform": "win32",
+  "java": "openjdk version \"25.0.4.1\" 2026-08-18 LTS\r",
+  "clients": 50,
+  "profiles": 50,
+  "visits": 51,
+  "visitsAfterRecovery": 52,
+  "engine": false,
+  "hub": true,
+  "map": "generated",
+  "interactions": {
+    "initial": {
+      "online": 50,
+      "reserved": 50,
+      "queue": 0,
+      "engineUsers": 50,
+      "pending": 0,
+      "actionsOk": 567,
+      "denied": 0,
+      "failed": 0,
+      "cancelled": 0,
+      "menus": 0,
+      "opens": 264,
+      "clicks": 386,
+      "blocked": 5,
+      "npcClicks": 56,
+      "hotbarUses": 75,
+      "returns": 0,
+      "switches": 0,
+      "hidden": 0,
+      "workingSetBytes": 168988672,
+      "heapUsedMiB": 31,
+      "heapMaxMiB": 154,
+      "directBytes": 61,
+      "threads": 25,
+      "rescues": 0,
+      "unloaded": 144,
+      "tickMs": 0.6016,
+      "listeners": 3,
+      "entities": 55,
+      "chunks": 49
+    },
+    "final": {
+      "online": 50,
+      "reserved": 50,
+      "queue": 0,
+      "engineUsers": 50,
+      "pending": 0,
+      "actionsOk": 572,
+      "denied": 0,
+      "failed": 0,
+      "cancelled": 0,
+      "menus": 0,
+      "opens": 268,
+      "clicks": 390,
+      "blocked": 8,
+      "npcClicks": 56,
+      "hotbarUses": 76,
+      "returns": 1,
+      "switches": 3,
+      "hidden": 1,
+      "workingSetBytes": 168738816,
+      "heapUsedMiB": 36,
+      "heapMaxMiB": 154,
+      "directBytes": 61,
+      "threads": 25,
+      "rescues": 2,
+      "unloaded": 144,
+      "tickMs": 0.8966,
+      "listeners": 3,
+      "entities": 55,
+      "chunks": 49
+    }
+  },
+  "samples": [
+    {
+      "time": 1797601419037,
+      "residentMiB": 158.66015625,
+      "diagnostics": "DIAGNOSTICS ready=true maintenance=false online=50 reserved=50 queue=36 dbHealthy=true engineUsers=50 pending=0 actionsOk=194 denied=0 failed=0 cancelled=0 menus=15 opens=78 clicks=102 blocked=0 npcClicks=18 hotbarUses=24 returns=0 switches=0 hidden=0 workingSetBytes=166367232 heapUsedMiB=43 heapMaxMiB=154 directBytes=58 threads=22 rescues=0 unloaded=0 tickMs=1.8104 listeners=3 entities=55 chunks=81"
+    },
+    {
+      "time": 1797601420092,
+      "residentMiB": 158.74609375,
+      "diagnostics": "DIAGNOSTICS ready=true maintenance=false online=50 reserved=50 queue=0 dbHealthy=true engineUsers=50 pending=0 actionsOk=237 denied=0 failed=0 cancelled=0 menus=16 opens=100 clicks=135 blocked=0 npcClicks=21 hotbarUses=31 returns=0 switches=0 hidden=0 workingSetBytes=166457344 heapUsedMiB=31 heapMaxMiB=154 directBytes=58 threads=22 rescues=0 unloaded=32 tickMs=1.2778 listeners=3 entities=55 chunks=49"
+    },
+    {
+      "time": 1797601421145,
+      "residentMiB": 158.74609375,
+      "diagnostics": "DIAGNOSTICS ready=true maintenance=false online=50 reserved=50 queue=0 dbHealthy=true engineUsers=50 pending=0 actionsOk=279 denied=0 failed=0 cancelled=0 menus=14 opens=122 clicks=167 blocked=0 npcClicks=25 hotbarUses=37 returns=0 switches=0 hidden=0 workingSetBytes=166457344 heapUsedMiB=36 heapMaxMiB=154 directBytes=58 threads=22 rescues=0 unloaded=32 tickMs=1.297 listeners=3 entities=55 chunks=49"
+    },
+    {
+      "time": 1797601422200,
+      "residentMiB": 158.8203125,
+      "diagnostics": "DIAGNOSTICS ready=true maintenance=false online=50 reserved=50 queue=0 dbHealthy=true engineUsers=50 pending=0 actionsOk=290 denied=0 failed=0 cancelled=0 menus=16 opens=127 clicks=175 blocked=0 npcClicks=26 hotbarUses=39 returns=0 switches=0 hidden=0 workingSetBytes=166535168 heapUsedMiB=41 heapMaxMiB=154 directBytes=58 threads=22 rescues=0 unloaded=32 tickMs=0.8718 listeners=3 entities=55 chunks=49"
+    },
+    {
+      "time": 1797601423254,
+      "residentMiB": 158.6953125,
+      "diagnostics": "DIAGNOSTICS ready=true maintenance=false online=50 reserved=50 queue=0 dbHealthy=true engineUsers=50 pending=0 actionsOk=290 denied=0 failed=0 cancelled=0 menus=16 opens=127 clicks=175 blocked=0 npcClicks=26 hotbarUses=39 returns=0 switches=0 hidden=0 workingSetBytes=166404096 heapUsedMiB=32 heapMaxMiB=154 directBytes=61 threads=25 rescues=0 unloaded=32 tickMs=1.8454 listeners=3 entities=55 chunks=87"
+    },
+    {
+      "time": 1797601424308,
+      "residentMiB": 159,
+      "diagnostics": "DIAGNOSTICS ready=true maintenance=false online=50 reserved=50 queue=0 dbHealthy=true engineUsers=50 pending=0 actionsOk=290 denied=0 failed=0 cancelled=0 menus=16 opens=127 clicks=175 blocked=0 npcClicks=26 hotbarUses=39 returns=0 switches=0 hidden=0 workingSetBytes=166723584 heapUsedMiB=37 heapMaxMiB=154 directBytes=61 threads=25 rescues=0 unloaded=32 tickMs=1.4886 listeners=3 entities=55 chunks=89"
+    },
+    {
+      "time": 1797601425363,
+      "residentMiB": 159.546875,
+      "diagnostics": "DIAGNOSTICS ready=true maintenance=false online=50 reserved=50 queue=0 dbHealthy=true engineUsers=50 pending=0 actionsOk=290 denied=0 failed=0 cancelled=0 menus=16 opens=127 clicks=175 blocked=0 npcClicks=26 hotbarUses=39 returns=0 switches=0 hidden=0 workingSetBytes=167297024 heapUsedMiB=43 heapMaxMiB=154 directBytes=61 threads=25 rescues=0 unloaded=32 tickMs=0.8358 listeners=3 entities=55 chunks=105"
+    },
+    {
+      "time": 1797601426419,
+      "residentMiB": 160.171875,
+      "diagnostics": "DIAGNOSTICS ready=true maintenance=false online=50 reserved=50 queue=0 dbHealthy=true engineUsers=50 pending=0 actionsOk=290 denied=0 failed=0 cancelled=0 menus=16 opens=127 clicks=175 blocked=0 npcClicks=26 hotbarUses=39 returns=0 switches=0 hidden=0 workingSetBytes=167952384 heapUsedMiB=34 heapMaxMiB=154 directBytes=61 threads=25 rescues=0 unloaded=32 tickMs=1.1941 listeners=3 entities=55 chunks=159"
+    },
+    {
+      "time": 1797601427473,
+      "residentMiB": 160.2734375,
+      "diagnostics": "DIAGNOSTICS ready=true maintenance=false online=50 reserved=50 queue=0 dbHealthy=true engineUsers=50 pending=0 actionsOk=290 denied=0 failed=0 cancelled=0 menus=16 opens=127 clicks=175 blocked=0 npcClicks=26 hotbarUses=39 returns=0 switches=0 hidden=0 workingSetBytes=168058880 heapUsedMiB=41 heapMaxMiB=154 directBytes=61 threads=25 rescues=0 unloaded=32 tickMs=0.8166 listeners=3 entities=55 chunks=159"
+    },
+    {
+      "time": 1797601428526,
+      "residentMiB": 160.3515625,
+      "diagnostics": "DIAGNOSTICS ready=true maintenance=false online=50 reserved=50 queue=0 dbHealthy=true engineUsers=50 pending=0 actionsOk=290 denied=0 failed=0 cancelled=0 menus=16 opens=127 clicks=175 blocked=0 npcClicks=26 hotbarUses=39 returns=0 switches=0 hidden=0 workingSetBytes=168140800 heapUsedMiB=46 heapMaxMiB=154 directBytes=61 threads=25 rescues=0 unloaded=32 tickMs=0.8332 listeners=3 entities=55 chunks=159"
+    },
+    {
+      "time": 1797601429585,
+      "residentMiB": 160.3828125,
+      "diagnostics": "DIAGNOSTICS ready=true maintenance=false online=50 reserved=50 queue=0 dbHealthy=true engineUsers=50 pending=0 actionsOk=290 denied=0 failed=0 cancelled=0 menus=16 opens=127 clicks=175 blocked=0 npcClicks=26 hotbarUses=39 returns=0 switches=0 hidden=0 workingSetBytes=168173568 heapUsedMiB=34 heapMaxMiB=154 directBytes=61 threads=25 rescues=0 unloaded=69 tickMs=0.7238 listeners=3 entities=55 chunks=124"
+    },
+    {
+      "time": 1797601430638,
+      "residentMiB": 160.390625,
+      "diagnostics": "DIAGNOSTICS ready=true maintenance=false online=50 reserved=50 queue=0 dbHealthy=true engineUsers=50 pending=0 actionsOk=292 denied=0 failed=0 cancelled=0 menus=14 opens=128 clicks=176 blocked=0 npcClicks=27 hotbarUses=39 returns=0 switches=0 hidden=0 workingSetBytes=168181760 heapUsedMiB=39 heapMaxMiB=154 directBytes=61 threads=25 rescues=0 unloaded=69 tickMs=1.0799 listeners=3 entities=55 chunks=124"
+    },
+    {
+      "time": 1797601431697,
+      "residentMiB": 160.40234375,
+      "diagnostics": "DIAGNOSTICS ready=true maintenance=false online=50 reserved=50 queue=0 dbHealthy=true engineUsers=50 pending=0 actionsOk=301 denied=0 failed=0 cancelled=0 menus=17 opens=134 clicks=182 blocked=0 npcClicks=29 hotbarUses=40 returns=0 switches=0 hidden=0 workingSetBytes=168194048 heapUsedMiB=44 heapMaxMiB=154 directBytes=61 threads=25 rescues=0 unloaded=72 tickMs=1.1756 listeners=3 entities=55 chunks=121"
+    },
+    {
+      "time": 1797601432751,
+      "residentMiB": 160.41015625,
+      "diagnostics": "DIAGNOSTICS ready=true maintenance=false online=50 reserved=50 queue=0 dbHealthy=true engineUsers=50 pending=0 actionsOk=322 denied=0 failed=0 cancelled=0 menus=19 opens=147 clicks=198 blocked=0 npcClicks=32 hotbarUses=42 returns=0 switches=0 hidden=0 workingSetBytes=168202240 heapUsedMiB=49 heapMaxMiB=154 directBytes=61 threads=25 rescues=0 unloaded=72 tickMs=0.9535 listeners=3 entities=55 chunks=121"
+    },
+    {
+      "time": 1797601433806,
+      "residentMiB": 160.421875,
+      "diagnostics": "DIAGNOSTICS ready=true maintenance=false online=50 reserved=50 queue=0 dbHealthy=true engineUsers=50 pending=0 actionsOk=353 denied=0 failed=0 cancelled=0 menus=15 opens=155 clicks=225 blocked=5 npcClicks=35 hotbarUses=43 returns=0 switches=0 hidden=0 workingSetBytes=168214528 heapUsedMiB=36 heapMaxMiB=154 directBytes=61 threads=25 rescues=0 unloaded=110 tickMs=1.6411 listeners=3 entities=55 chunks=83"
+    },
+    {
+      "time": 1797601434862,
+      "residentMiB": 160.484375,
+      "diagnostics": "DIAGNOSTICS ready=true maintenance=false online=50 reserved=50 queue=0 dbHealthy=true engineUsers=50 pending=0 actionsOk=393 denied=0 failed=0 cancelled=0 menus=16 opens=177 clicks=255 blocked=5 npcClicks=39 hotbarUses=49 returns=0 switches=0 hidden=0 workingSetBytes=168280064 heapUsedMiB=41 heapMaxMiB=154 directBytes=61 threads=25 rescues=0 unloaded=110 tickMs=1.093 listeners=3 entities=55 chunks=83"
+    },
+    {
+      "time": 1797601435919,
+      "residentMiB": 160.50390625,
+      "diagnostics": "DIAGNOSTICS ready=true maintenance=false online=50 reserved=50 queue=0 dbHealthy=true engineUsers=50 pending=0 actionsOk=439 denied=0 failed=0 cancelled=0 menus=18 opens=201 clicks=289 blocked=5 npcClicks=44 hotbarUses=56 returns=0 switches=0 hidden=0 workingSetBytes=168300544 heapUsedMiB=47 heapMaxMiB=154 directBytes=61 threads=25 rescues=0 unloaded=112 tickMs=0.6074 listeners=3 entities=55 chunks=81"
+    },
+    {
+      "time": 1797601436973,
+      "residentMiB": 160.51171875,
+      "diagnostics": "DIAGNOSTICS ready=true maintenance=false online=50 reserved=50 queue=0 dbHealthy=true engineUsers=50 pending=0 actionsOk=481 denied=0 failed=0 cancelled=0 menus=16 opens=221 clicks=321 blocked=5 npcClicks=47 hotbarUses=63 returns=0 switches=0 hidden=0 workingSetBytes=168308736 heapUsedMiB=34 heapMaxMiB=154 directBytes=61 threads=25 rescues=0 unloaded=112 tickMs=1.5121 listeners=3 entities=55 chunks=81"
+    },
+    {
+      "time": 1797601438031,
+      "residentMiB": 161.06640625,
+      "diagnostics": "DIAGNOSTICS ready=true maintenance=false online=50 reserved=50 queue=0 dbHealthy=true engineUsers=50 pending=0 actionsOk=521 denied=0 failed=0 cancelled=0 menus=16 opens=240 clicks=351 blocked=5 npcClicks=51 hotbarUses=69 returns=0 switches=0 hidden=0 workingSetBytes=168890368 heapUsedMiB=39 heapMaxMiB=154 directBytes=61 threads=25 rescues=0 unloaded=144 tickMs=1.365 listeners=3 entities=55 chunks=49"
+    },
+    {
+      "time": 1797601439087,
+      "residentMiB": 161.109375,
+      "diagnostics": "DIAGNOSTICS ready=true maintenance=false online=50 reserved=50 queue=0 dbHealthy=true engineUsers=50 pending=0 actionsOk=564 denied=0 failed=0 cancelled=0 menus=17 opens=262 clicks=383 blocked=5 npcClicks=56 hotbarUses=75 returns=0 switches=0 hidden=0 workingSetBytes=168935424 heapUsedMiB=44 heapMaxMiB=154 directBytes=61 threads=25 rescues=0 unloaded=144 tickMs=1.5152 listeners=3 entities=55 chunks=49"
+    }
+  ]
+}

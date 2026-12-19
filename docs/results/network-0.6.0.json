@@ -1,0 +1,264 @@
+{
+  "date": "2026-12-19",
+  "platform": "Windows x64",
+  "java": "Zulu 25.0.4.1",
+  "artifactsSHA256": {
+    "FanCraftBridge-Fabric-0.6.0.jar": "3897E45AEB09C1166CB1CEAD822C93E53BCDB5788E313F1FB988DA2AFD05128F",
+    "FanCraftBridge-Paper-0.6.0.jar": "5D90DCCEC1DBC9FD7254589B193EBF276CCBA15364364A97C15D3F7A4F0E6816",
+    "FanCraftLobby-0.6.0.jar": "8542453B6FAF81892EE30013E1CF433385862784D9B064EACF1C580A84114C89",
+    "FanCraftVelocity-0.6.0.jar": "3EC89EA9E70422C4D00E2253EAFF74BBB687E79E665D294FD26B9D9D7FC26096",
+    "FCL-GSit-0.6.0.jar": "52C6ABEB29EA61F575E4CCAAEB7083AD7C8AC653A1D29ED5B35D59A0C673D282",
+    "FCL-IP2Region-0.6.0.jar": "895E6718F18F793F261D7F2BC40504102129F8AABB65957884DAF60A19E9D4E5"
+  },
+  "clients": 50,
+  "intervalSeconds": 1,
+  "map": "generated",
+  "auth": "Velocity modern forwarding / loopback offline login",
+  "bridge": {
+    "survival": "Paper AUTO",
+    "fabric": "Fabric REQUIRED"
+  },
+  "process": "main lobby only",
+  "features": [
+    "10-line sidebar",
+    "Tab",
+    "chat",
+    "command",
+    "fixed clock",
+    "GSit",
+    "IP2Region IPv4 XDB loaded, loopback excluded"
+  ],
+  "flags": "-XX:ActiveProcessorCount=2 -XX:+UseSerialGC -Xms64m -Xmx160m -XX:TieredStopAtLevel=1 -XX:CICompilerCount=2 -Xss512k",
+  "samples": [
+    {
+      "online": 50,
+      "network": 26,
+      "failed": 0,
+      "menus": 0,
+      "clicks": 0,
+      "npcClicks": 0,
+      "hotbarUses": 0,
+      "workingSetBytes": 170270720,
+      "heapUsedMiB": 40
+    },
+    {
+      "online": 50,
+      "network": 26,
+      "failed": 0,
+      "menus": 11,
+      "clicks": 7,
+      "npcClicks": 6,
+      "hotbarUses": 5,
+      "workingSetBytes": 170049536,
+      "heapUsedMiB": 45
+    },
+    {
+      "online": 50,
+      "network": 50,
+      "failed": 0,
+      "menus": 13,
+      "clicks": 27,
+      "npcClicks": 8,
+      "hotbarUses": 11,
+      "workingSetBytes": 170160128,
+      "heapUsedMiB": 35
+    },
+    {
+      "online": 50,
+      "network": 50,
+      "failed": 0,
+      "menus": 13,
+      "clicks": 45,
+      "npcClicks": 11,
+      "hotbarUses": 18,
+      "workingSetBytes": 170229760,
+      "heapUsedMiB": 41
+    },
+    {
+      "online": 50,
+      "network": 50,
+      "failed": 0,
+      "menus": 13,
+      "clicks": 63,
+      "npcClicks": 15,
+      "hotbarUses": 24,
+      "workingSetBytes": 170319872,
+      "heapUsedMiB": 47
+    },
+    {
+      "online": 50,
+      "network": 50,
+      "failed": 0,
+      "menus": 16,
+      "clicks": 84,
+      "npcClicks": 21,
+      "hotbarUses": 29,
+      "workingSetBytes": 170385408,
+      "heapUsedMiB": 34
+    },
+    {
+      "online": 50,
+      "network": 50,
+      "failed": 0,
+      "menus": 15,
+      "clicks": 105,
+      "npcClicks": 24,
+      "hotbarUses": 36,
+      "workingSetBytes": 170512384,
+      "heapUsedMiB": 40
+    },
+    {
+      "online": 50,
+      "network": 50,
+      "failed": 0,
+      "menus": 15,
+      "clicks": 127,
+      "npcClicks": 27,
+      "hotbarUses": 43,
+      "workingSetBytes": 170594304,
+      "heapUsedMiB": 46
+    },
+    {
+      "online": 50,
+      "network": 50,
+      "failed": 0,
+      "menus": 12,
+      "clicks": 145,
+      "npcClicks": 30,
+      "hotbarUses": 49,
+      "workingSetBytes": 170692608,
+      "heapUsedMiB": 35
+    },
+    {
+      "online": 50,
+      "network": 50,
+      "failed": 0,
+      "menus": 14,
+      "clicks": 163,
+      "npcClicks": 35,
+      "hotbarUses": 54,
+      "workingSetBytes": 170774528,
+      "heapUsedMiB": 40
+    },
+    {
+      "online": 50,
+      "network": 50,
+      "failed": 0,
+      "menus": 15,
+      "clicks": 183,
+      "npcClicks": 38,
+      "hotbarUses": 61,
+      "workingSetBytes": 170799104,
+      "heapUsedMiB": 47
+    },
+    {
+      "online": 50,
+      "network": 50,
+      "failed": 0,
+      "menus": 17,
+      "clicks": 204,
+      "npcClicks": 42,
+      "hotbarUses": 68,
+      "workingSetBytes": 169439232,
+      "heapUsedMiB": 34
+    },
+    {
+      "online": 50,
+      "network": 50,
+      "failed": 0,
+      "menus": 14,
+      "clicks": 225,
+      "npcClicks": 45,
+      "hotbarUses": 74,
+      "workingSetBytes": 169504768,
+      "heapUsedMiB": 41
+    },
+    {
+      "online": 50,
+      "network": 50,
+      "failed": 0,
+      "menus": 13,
+      "clicks": 243,
+      "npcClicks": 49,
+      "hotbarUses": 79,
+      "workingSetBytes": 169504768,
+      "heapUsedMiB": 46
+    },
+    {
+      "online": 50,
+      "network": 50,
+      "failed": 0,
+      "menus": 14,
+      "clicks": 261,
+      "npcClicks": 52,
+      "hotbarUses": 86,
+      "workingSetBytes": 169762816,
+      "heapUsedMiB": 34
+    },
+    {
+      "online": 50,
+      "network": 50,
+      "failed": 0,
+      "menus": 16,
+      "clicks": 281,
+      "npcClicks": 56,
+      "hotbarUses": 92,
+      "workingSetBytes": 169762816,
+      "heapUsedMiB": 39
+    },
+    {
+      "online": 50,
+      "network": 50,
+      "failed": 0,
+      "menus": 16,
+      "clicks": 304,
+      "npcClicks": 61,
+      "hotbarUses": 99,
+      "workingSetBytes": 170745856,
+      "heapUsedMiB": 46
+    },
+    {
+      "online": 50,
+      "network": 50,
+      "failed": 0,
+      "menus": 15,
+      "clicks": 323,
+      "npcClicks": 65,
+      "hotbarUses": 104,
+      "workingSetBytes": 170762240,
+      "heapUsedMiB": 33
+    },
+    {
+      "online": 50,
+      "network": 50,
+      "failed": 0,
+      "menus": 14,
+      "clicks": 341,
+      "npcClicks": 67,
+      "hotbarUses": 111,
+      "workingSetBytes": 170770432,
+      "heapUsedMiB": 40
+    },
+    {
+      "online": 50,
+      "network": 50,
+      "failed": 0,
+      "menus": 15,
+      "clicks": 360,
+      "npcClicks": 70,
+      "hotbarUses": 117,
+      "workingSetBytes": 170770432,
+      "heapUsedMiB": 45
+    }
+  ],
+  "checks": [
+    "PASS two bridges and empty lobby",
+    "PASS AUTO and REQUIRED while both game ports are online",
+    "PASS reconnect",
+    "PASS load 162.88671875",
+    "PASS maintenance refusal and recovery",
+    "PASS paper",
+    "PASS return and fabric",
+    "PASS waiting and automatic recovery"
+  ]
+}

@@ -1,0 +1,5 @@
+config-version: 1
+# 纯文本 1～256 字符，可用 {name}、{visits}，控制台 fcl reload 生效。
+welcome: "欢迎 {name}，这是你第 {visits} 次进入大厅。"
+denied: "你没有执行此操作的权限。"
+maintenance: "大厅正在维护，请稍后重试。"

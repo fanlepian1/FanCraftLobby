@@ -1,0 +1,24 @@
+<configuration>
+    <property name="format" value="%d{yyyy-MM-dd HH:mm:ss.SSS} [FanCraftLobby] %-5level [%thread] %logger{28} - %msg%n"/>
+    <appender name="console" class="ch.qos.logback.core.ConsoleAppender">
+        <encoder><charset>UTF-8</charset><pattern>${format}</pattern></encoder>
+    </appender>
+    <appender name="file" class="ch.qos.logback.core.rolling.RollingFileAppender">
+        <file>logs/latest.log</file>
+        <rollingPolicy class="ch.qos.logback.core.rolling.SizeAndTimeBasedRollingPolicy">
+            <fileNamePattern>logs/archive/%d{yyyy-MM-dd}.%i.log.gz</fileNamePattern>
+            <maxFileSize>16MB</maxFileSize>
+            <maxHistory>7</maxHistory>
+            <totalSizeCap>128MB</totalSizeCap>
+            <cleanHistoryOnStart>true</cleanHistoryOnStart>
+        </rollingPolicy>
+        <encoder><charset>UTF-8</charset><pattern>${format}</pattern></encoder>
+    </appender>
+    <appender name="async" class="ch.qos.logback.classic.AsyncAppender">
+        <queueSize>512</queueSize>
+        <maxFlushTime>3000</maxFlushTime>
+        <appender-ref ref="file"/>
+    </appender>
+    <logger name="cn.fancraft.control" level="INFO"/>
+    <root level="INFO"><appender-ref ref="console"/><appender-ref ref="async"/></root>
+</configuration>

@@ -1,0 +1,6 @@
+config-version: 1
+# 可选 ADVENTURE / SURVIVAL / CREATIVE / SPECTATOR。方块和物品保护独立生效。
+game-mode: ADVENTURE
+# 默认关闭全员飞行和玩家互撞，重启生效。
+allow-flight: false
+collision: false

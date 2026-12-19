@@ -1,0 +1,717 @@
+[
+  {
+    "id": "A3",
+    "meta": {
+      "version": "0.8.0",
+      "jarSHA256": "8b9b5fe8015ce19ac24d9b31df1d1b28e0d671ccfacd22759dac7b6b8f7c86f8",
+      "clientSHA256": "e06a869637a021cf5346a2eeea927c14307bbf59d46e38935a7b70b941841ff8",
+      "start": "2026-12-19T11:26:55.693Z",
+      "platform": "win32",
+      "kernel": "10.0.26300",
+      "cpu": "Intel(R) Core(TM) Ultra X7 358H",
+      "availableProcessors": 16,
+      "totalMemory": 33873752064,
+      "gc": "A",
+      "view": 3,
+      "seconds": 60,
+      "warmup": 8,
+      "flags": [
+        "-XX:ActiveProcessorCount=4",
+        "-Xms64m",
+        "-Xmx160m",
+        "-XX:+UseSerialGC",
+        "-XX:TieredStopAtLevel=1",
+        "-XX:CICompilerCount=2",
+        "-Xss512k",
+        "-Xlog:gc:file=gc.log:uptimemillis,level,tags:filecount=0"
+      ],
+      "java": "openjdk 25.0.4.1 2026-08-18 LTS",
+      "auth": "local loopback",
+      "protocol": "1.21.11",
+      "map": "replacement fixture",
+      "scene": "candidate digest=70e2ddcd84a17e38bc16c24678bfede557643f90d2a9b5688cd7528bf7d7f3dc regions=4 chunks=289 loaded=9 spawn=Pos[x=8.5, y=65.0, z=8.5, yaw=0.0, pitch=0.0] npc=25 holograms=20 menus=5",
+      "preflightMs": 1746,
+      "extensions": [
+        "GSit",
+        "IP2Region"
+      ],
+      "xdb": "b2a4513fb7f0a2fb4c7e17f47cb6628f5c7bf9a701678ebd49d09636ec861996",
+      "workload": "15 mannequin + 10 villager, 20x4 holograms, 5x54 menus, 5 hotbar, 10 scoreboard lines and dynamic Tab",
+      "bootMs": 1444,
+      "protocolId": 774,
+      "complete": true,
+      "end": "2026-12-19T11:28:57.238Z"
+    },
+    "notes": [
+      "short run <30min",
+      "soak <24h",
+      "not Debian",
+      "substitute map",
+      "offline clients"
+    ],
+    "steady": {
+      "last": {
+        "online": 50,
+        "boards": 50,
+        "queue": 0,
+        "pending": 0,
+        "menus": 23,
+        "listeners": 3,
+        "entities": 155,
+        "chunks": 114,
+        "sceneParts": 45,
+        "scenePins": 5,
+        "sceneCreated": 105,
+        "threads": 26,
+        "heapBytes": 43564136,
+        "committedBytes": 68943872,
+        "metaBytes": 30503272,
+        "directBytes": 70
+      },
+      "seconds": 60.001,
+      "samples": 60,
+      "longestInterval": 1.013,
+      "peak": {
+        "heapBytes": 54160248,
+        "committedBytes": 68943872,
+        "metaBytes": 30503272,
+        "directBytes": 70,
+        "threads": 26,
+        "queue": 0,
+        "entities": 155,
+        "chunks": 212,
+        "pending": 0,
+        "pressure": 0,
+        "online": 50,
+        "samplePeakBytes": 172027904,
+        "menus": 24,
+        "scenePins": 5,
+        "listeners": 3
+      },
+      "delta": {
+        "gcCount": 28,
+        "gcMs": 38,
+        "clicks": 1875,
+        "opens": 1874,
+        "npcClicks": 137,
+        "hotbarUses": 232,
+        "unloaded": 98,
+        "failed": 0,
+        "extErrors": 0,
+        "rescues": 0
+      },
+      "heapLowBytes": 33383544,
+      "meanCpuCores": 0.402,
+      "clientDeltas": {
+        "rx": 93836935,
+        "tx": 2405771,
+        "chunks": 3452
+      },
+      "memory": {
+        "medianMiB": 162.828,
+        "p95MiB": 164.039,
+        "maxMiB": 164.059,
+        "lastMiB": 164.059,
+        "above": [
+          {
+            "bytes": 398458880,
+            "estimatedSeconds": 0,
+            "longestSeconds": 0
+          },
+          {
+            "bytes": 400000000,
+            "estimatedSeconds": 0,
+            "longestSeconds": 0
+          }
+        ]
+      },
+      "tick": {
+        "count": 1200,
+        "tps": 20,
+        "meanMs": 0.89,
+        "p99UpperMs": 2.9,
+        "maxMs": 4.001
+      }
+    },
+    "gcWholeRun": {
+      "full": 1,
+      "firstAfterMiB": 4,
+      "lastAfterMiB": 35,
+      "pauses": 61,
+      "p99Ms": 26.827,
+      "maxMs": 26.827
+    }
+  },
+  {
+    "id": "A4",
+    "meta": {
+      "version": "0.8.0",
+      "jarSHA256": "8b9b5fe8015ce19ac24d9b31df1d1b28e0d671ccfacd22759dac7b6b8f7c86f8",
+      "clientSHA256": "e06a869637a021cf5346a2eeea927c14307bbf59d46e38935a7b70b941841ff8",
+      "start": "2026-12-19T11:28:59.453Z",
+      "platform": "win32",
+      "kernel": "10.0.26300",
+      "cpu": "Intel(R) Core(TM) Ultra X7 358H",
+      "availableProcessors": 16,
+      "totalMemory": 33873752064,
+      "gc": "A",
+      "view": 4,
+      "seconds": 60,
+      "warmup": 8,
+      "flags": [
+        "-XX:ActiveProcessorCount=4",
+        "-Xms64m",
+        "-Xmx160m",
+        "-XX:+UseSerialGC",
+        "-XX:TieredStopAtLevel=1",
+        "-XX:CICompilerCount=2",
+        "-Xss512k",
+        "-Xlog:gc:file=gc.log:uptimemillis,level,tags:filecount=0"
+      ],
+      "java": "openjdk 25.0.4.1 2026-08-18 LTS",
+      "auth": "local loopback",
+      "protocol": "1.21.11",
+      "map": "replacement fixture",
+      "scene": "candidate digest=70e2ddcd84a17e38bc16c24678bfede557643f90d2a9b5688cd7528bf7d7f3dc regions=4 chunks=289 loaded=9 spawn=Pos[x=8.5, y=65.0, z=8.5, yaw=0.0, pitch=0.0] npc=25 holograms=20 menus=5",
+      "preflightMs": 1448,
+      "extensions": [
+        "GSit",
+        "IP2Region"
+      ],
+      "xdb": "b2a4513fb7f0a2fb4c7e17f47cb6628f5c7bf9a701678ebd49d09636ec861996",
+      "workload": "15 mannequin + 10 villager, 20x4 holograms, 5x54 menus, 5 hotbar, 10 scoreboard lines and dynamic Tab",
+      "bootMs": 1398,
+      "protocolId": 774,
+      "complete": true,
+      "end": "2026-12-19T11:31:01.831Z"
+    },
+    "notes": [
+      "short run <30min",
+      "soak <24h",
+      "not Debian",
+      "substitute map",
+      "offline clients"
+    ],
+    "steady": {
+      "last": {
+        "online": 50,
+        "boards": 50,
+        "queue": 0,
+        "pending": 0,
+        "menus": 21,
+        "listeners": 3,
+        "entities": 155,
+        "chunks": 163,
+        "sceneParts": 45,
+        "scenePins": 5,
+        "sceneCreated": 105,
+        "threads": 26,
+        "heapBytes": 40032808,
+        "committedBytes": 68943872,
+        "metaBytes": 30504672,
+        "directBytes": 68
+      },
+      "seconds": 60.014,
+      "samples": 60,
+      "longestInterval": 1.015,
+      "peak": {
+        "heapBytes": 57523864,
+        "committedBytes": 68943872,
+        "metaBytes": 30504672,
+        "directBytes": 68,
+        "threads": 26,
+        "queue": 0,
+        "entities": 155,
+        "chunks": 277,
+        "pending": 0,
+        "pressure": 0,
+        "online": 50,
+        "samplePeakBytes": 171614208,
+        "menus": 25,
+        "scenePins": 5,
+        "listeners": 3
+      },
+      "delta": {
+        "gcCount": 29,
+        "gcMs": 38,
+        "clicks": 1877,
+        "opens": 1876,
+        "npcClicks": 137,
+        "hotbarUses": 232,
+        "unloaded": 154,
+        "failed": 0,
+        "extErrors": 0,
+        "rescues": 0
+      },
+      "heapLowBytes": 34871608,
+      "meanCpuCores": 0.405,
+      "clientDeltas": {
+        "rx": 95698579,
+        "tx": 2408689,
+        "chunks": 4171
+      },
+      "memory": {
+        "medianMiB": 163.531,
+        "p95MiB": 163.742,
+        "maxMiB": 164.293,
+        "lastMiB": 163.664,
+        "above": [
+          {
+            "bytes": 398458880,
+            "estimatedSeconds": 0,
+            "longestSeconds": 0
+          },
+          {
+            "bytes": 400000000,
+            "estimatedSeconds": 0,
+            "longestSeconds": 0
+          }
+        ]
+      },
+      "tick": {
+        "count": 1200,
+        "tps": 19.995,
+        "meanMs": 0.88,
+        "p99UpperMs": 2.7,
+        "maxMs": 4.346
+      }
+    },
+    "gcWholeRun": {
+      "full": 1,
+      "firstAfterMiB": 4,
+      "lastAfterMiB": 37,
+      "pauses": 63,
+      "p99Ms": 27.376,
+      "maxMs": 27.376
+    }
+  },
+  {
+    "id": "A5",
+    "meta": {
+      "version": "0.8.0",
+      "jarSHA256": "8b9b5fe8015ce19ac24d9b31df1d1b28e0d671ccfacd22759dac7b6b8f7c86f8",
+      "clientSHA256": "e06a869637a021cf5346a2eeea927c14307bbf59d46e38935a7b70b941841ff8",
+      "start": "2026-12-19T11:31:03.993Z",
+      "platform": "win32",
+      "kernel": "10.0.26300",
+      "cpu": "Intel(R) Core(TM) Ultra X7 358H",
+      "availableProcessors": 16,
+      "totalMemory": 33873752064,
+      "gc": "A",
+      "view": 5,
+      "seconds": 60,
+      "warmup": 8,
+      "flags": [
+        "-XX:ActiveProcessorCount=4",
+        "-Xms64m",
+        "-Xmx160m",
+        "-XX:+UseSerialGC",
+        "-XX:TieredStopAtLevel=1",
+        "-XX:CICompilerCount=2",
+        "-Xss512k",
+        "-Xlog:gc:file=gc.log:uptimemillis,level,tags:filecount=0"
+      ],
+      "java": "openjdk 25.0.4.1 2026-08-18 LTS",
+      "auth": "local loopback",
+      "protocol": "1.21.11",
+      "map": "replacement fixture",
+      "scene": "candidate digest=70e2ddcd84a17e38bc16c24678bfede557643f90d2a9b5688cd7528bf7d7f3dc regions=4 chunks=289 loaded=9 spawn=Pos[x=8.5, y=65.0, z=8.5, yaw=0.0, pitch=0.0] npc=25 holograms=20 menus=5",
+      "preflightMs": 1421,
+      "extensions": [
+        "GSit",
+        "IP2Region"
+      ],
+      "xdb": "b2a4513fb7f0a2fb4c7e17f47cb6628f5c7bf9a701678ebd49d09636ec861996",
+      "workload": "15 mannequin + 10 villager, 20x4 holograms, 5x54 menus, 5 hotbar, 10 scoreboard lines and dynamic Tab",
+      "bootMs": 1224,
+      "protocolId": 774,
+      "complete": true,
+      "end": "2026-12-19T11:33:04.171Z"
+    },
+    "notes": [
+      "short run <30min",
+      "soak <24h",
+      "not Debian",
+      "substitute map",
+      "offline clients"
+    ],
+    "steady": {
+      "last": {
+        "online": 50,
+        "boards": 50,
+        "queue": 0,
+        "pending": 0,
+        "menus": 21,
+        "listeners": 3,
+        "entities": 155,
+        "chunks": 215,
+        "sceneParts": 45,
+        "scenePins": 5,
+        "sceneCreated": 105,
+        "threads": 26,
+        "heapBytes": 57908336,
+        "committedBytes": 68943872,
+        "metaBytes": 30513848,
+        "directBytes": 66
+      },
+      "seconds": 60.008,
+      "samples": 60,
+      "longestInterval": 1.013,
+      "peak": {
+        "heapBytes": 57908336,
+        "committedBytes": 68943872,
+        "metaBytes": 30513848,
+        "directBytes": 66,
+        "threads": 26,
+        "queue": 0,
+        "entities": 155,
+        "chunks": 347,
+        "pending": 0,
+        "pressure": 0,
+        "online": 50,
+        "samplePeakBytes": 172429312,
+        "menus": 25,
+        "scenePins": 5,
+        "listeners": 3
+      },
+      "delta": {
+        "gcCount": 28,
+        "gcMs": 36,
+        "clicks": 1865,
+        "opens": 1868,
+        "npcClicks": 138,
+        "hotbarUses": 232,
+        "unloaded": 132,
+        "failed": 0,
+        "extErrors": 0,
+        "rescues": 0
+      },
+      "heapLowBytes": 36295104,
+      "meanCpuCores": 0.418,
+      "clientDeltas": {
+        "rx": 96168336,
+        "tx": 2408325,
+        "chunks": 5037
+      },
+      "memory": {
+        "medianMiB": 163.973,
+        "p95MiB": 164.441,
+        "maxMiB": 164.461,
+        "lastMiB": 164.461,
+        "above": [
+          {
+            "bytes": 398458880,
+            "estimatedSeconds": 0,
+            "longestSeconds": 0
+          },
+          {
+            "bytes": 400000000,
+            "estimatedSeconds": 0,
+            "longestSeconds": 0
+          }
+        ]
+      },
+      "tick": {
+        "count": 1201,
+        "tps": 20.014,
+        "meanMs": 0.872,
+        "p99UpperMs": 2.9,
+        "maxMs": 4.481
+      }
+    },
+    "gcWholeRun": {
+      "full": 1,
+      "firstAfterMiB": 4,
+      "lastAfterMiB": 37,
+      "pauses": 63,
+      "p99Ms": 27.114,
+      "maxMs": 27.114
+    }
+  },
+  {
+    "id": "B3",
+    "meta": {
+      "version": "0.8.0",
+      "jarSHA256": "8b9b5fe8015ce19ac24d9b31df1d1b28e0d671ccfacd22759dac7b6b8f7c86f8",
+      "clientSHA256": "e06a869637a021cf5346a2eeea927c14307bbf59d46e38935a7b70b941841ff8",
+      "start": "2026-12-19T11:33:06.314Z",
+      "platform": "win32",
+      "kernel": "10.0.26300",
+      "cpu": "Intel(R) Core(TM) Ultra X7 358H",
+      "availableProcessors": 16,
+      "totalMemory": 33873752064,
+      "gc": "B",
+      "view": 3,
+      "seconds": 60,
+      "warmup": 8,
+      "flags": [
+        "-XX:ActiveProcessorCount=4",
+        "-Xms64m",
+        "-Xmx192m",
+        "-XX:+UseSerialGC",
+        "-XX:TieredStopAtLevel=1",
+        "-XX:CICompilerCount=2",
+        "-Xss512k",
+        "-Xlog:gc:file=gc.log:uptimemillis,level,tags:filecount=0"
+      ],
+      "java": "openjdk 25.0.4.1 2026-08-18 LTS",
+      "auth": "local loopback",
+      "protocol": "1.21.11",
+      "map": "replacement fixture",
+      "scene": "candidate digest=70e2ddcd84a17e38bc16c24678bfede557643f90d2a9b5688cd7528bf7d7f3dc regions=4 chunks=289 loaded=9 spawn=Pos[x=8.5, y=65.0, z=8.5, yaw=0.0, pitch=0.0] npc=25 holograms=20 menus=5",
+      "preflightMs": 1415,
+      "extensions": [
+        "GSit",
+        "IP2Region"
+      ],
+      "xdb": "b2a4513fb7f0a2fb4c7e17f47cb6628f5c7bf9a701678ebd49d09636ec861996",
+      "workload": "15 mannequin + 10 villager, 20x4 holograms, 5x54 menus, 5 hotbar, 10 scoreboard lines and dynamic Tab",
+      "bootMs": 1277,
+      "protocolId": 774,
+      "complete": true,
+      "end": "2026-12-19T11:35:06.534Z"
+    },
+    "notes": [
+      "short run <30min",
+      "soak <24h",
+      "not Debian",
+      "substitute map",
+      "offline clients"
+    ],
+    "steady": {
+      "last": {
+        "online": 50,
+        "boards": 50,
+        "queue": 0,
+        "pending": 0,
+        "menus": 21,
+        "listeners": 3,
+        "entities": 155,
+        "chunks": 111,
+        "sceneParts": 45,
+        "scenePins": 5,
+        "sceneCreated": 105,
+        "threads": 26,
+        "heapBytes": 40948744,
+        "committedBytes": 68943872,
+        "metaBytes": 30506928,
+        "directBytes": 68
+      },
+      "seconds": 60.003,
+      "samples": 60,
+      "longestInterval": 1.014,
+      "peak": {
+        "heapBytes": 55175648,
+        "committedBytes": 68943872,
+        "metaBytes": 30506928,
+        "directBytes": 68,
+        "threads": 26,
+        "queue": 0,
+        "entities": 155,
+        "chunks": 212,
+        "pending": 0,
+        "pressure": 0,
+        "online": 50,
+        "samplePeakBytes": 171732992,
+        "menus": 25,
+        "scenePins": 5,
+        "listeners": 3
+      },
+      "delta": {
+        "gcCount": 28,
+        "gcMs": 37,
+        "clicks": 1868,
+        "opens": 1870,
+        "npcClicks": 138,
+        "hotbarUses": 232,
+        "unloaded": 101,
+        "failed": 0,
+        "extErrors": 0,
+        "rescues": 0
+      },
+      "heapLowBytes": 33932184,
+      "meanCpuCores": 0.41,
+      "clientDeltas": {
+        "rx": 93936436,
+        "tx": 2407579,
+        "chunks": 3467
+      },
+      "memory": {
+        "medianMiB": 162.766,
+        "p95MiB": 163.777,
+        "maxMiB": 163.797,
+        "lastMiB": 163.797,
+        "above": [
+          {
+            "bytes": 398458880,
+            "estimatedSeconds": 0,
+            "longestSeconds": 0
+          },
+          {
+            "bytes": 400000000,
+            "estimatedSeconds": 0,
+            "longestSeconds": 0
+          }
+        ]
+      },
+      "tick": {
+        "count": 1200,
+        "tps": 19.999,
+        "meanMs": 0.845,
+        "p99UpperMs": 2.6,
+        "maxMs": 4.382
+      }
+    },
+    "gcWholeRun": {
+      "full": 1,
+      "firstAfterMiB": 4,
+      "lastAfterMiB": 35,
+      "pauses": 61,
+      "p99Ms": 27.017,
+      "maxMs": 27.017
+    }
+  },
+  {
+    "id": "C3",
+    "meta": {
+      "version": "0.8.0",
+      "jarSHA256": "8b9b5fe8015ce19ac24d9b31df1d1b28e0d671ccfacd22759dac7b6b8f7c86f8",
+      "clientSHA256": "e06a869637a021cf5346a2eeea927c14307bbf59d46e38935a7b70b941841ff8",
+      "start": "2026-12-19T11:35:08.657Z",
+      "platform": "win32",
+      "kernel": "10.0.26300",
+      "cpu": "Intel(R) Core(TM) Ultra X7 358H",
+      "availableProcessors": 16,
+      "totalMemory": 33873752064,
+      "gc": "C",
+      "view": 3,
+      "seconds": 60,
+      "warmup": 8,
+      "flags": [
+        "-XX:ActiveProcessorCount=4",
+        "-Xms64m",
+        "-Xmx192m",
+        "-XX:+UseG1GC",
+        "-XX:TieredStopAtLevel=1",
+        "-XX:CICompilerCount=2",
+        "-Xss512k",
+        "-Xlog:gc:file=gc.log:uptimemillis,level,tags:filecount=0"
+      ],
+      "java": "openjdk 25.0.4.1 2026-08-18 LTS",
+      "auth": "local loopback",
+      "protocol": "1.21.11",
+      "map": "replacement fixture",
+      "scene": "candidate digest=70e2ddcd84a17e38bc16c24678bfede557643f90d2a9b5688cd7528bf7d7f3dc regions=4 chunks=289 loaded=9 spawn=Pos[x=8.5, y=65.0, z=8.5, yaw=0.0, pitch=0.0] npc=25 holograms=20 menus=5",
+      "preflightMs": 1387,
+      "extensions": [
+        "GSit",
+        "IP2Region"
+      ],
+      "xdb": "b2a4513fb7f0a2fb4c7e17f47cb6628f5c7bf9a701678ebd49d09636ec861996",
+      "workload": "15 mannequin + 10 villager, 20x4 holograms, 5x54 menus, 5 hotbar, 10 scoreboard lines and dynamic Tab",
+      "bootMs": 1253,
+      "protocolId": 774,
+      "complete": true,
+      "end": "2026-12-19T11:37:08.797Z"
+    },
+    "notes": [
+      "short run <30min",
+      "soak <24h",
+      "not Debian",
+      "substitute map",
+      "offline clients"
+    ],
+    "steady": {
+      "last": {
+        "online": 50,
+        "boards": 50,
+        "queue": 0,
+        "pending": 0,
+        "menus": 24,
+        "listeners": 3,
+        "entities": 155,
+        "chunks": 111,
+        "sceneParts": 45,
+        "scenePins": 5,
+        "sceneCreated": 105,
+        "threads": 26,
+        "heapBytes": 46917072,
+        "committedBytes": 115343360,
+        "metaBytes": 30460168,
+        "directBytes": 68
+      },
+      "seconds": 60.007,
+      "samples": 60,
+      "longestInterval": 1.013,
+      "peak": {
+        "heapBytes": 104364816,
+        "committedBytes": 115343360,
+        "metaBytes": 30460168,
+        "directBytes": 68,
+        "threads": 26,
+        "queue": 0,
+        "entities": 155,
+        "chunks": 212,
+        "pending": 0,
+        "pressure": 0,
+        "online": 50,
+        "samplePeakBytes": 219090944,
+        "menus": 25,
+        "scenePins": 5,
+        "listeners": 3
+      },
+      "delta": {
+        "gcCount": 9,
+        "gcMs": 16,
+        "clicks": 1864,
+        "opens": 1867,
+        "npcClicks": 139,
+        "hotbarUses": 232,
+        "unloaded": 101,
+        "failed": 0,
+        "extErrors": 0,
+        "rescues": 0
+      },
+      "heapLowBytes": 39751992,
+      "meanCpuCores": 0.397,
+      "clientDeltas": {
+        "rx": 93885675,
+        "tx": 2408253,
+        "chunks": 3467
+      },
+      "memory": {
+        "medianMiB": 207.656,
+        "p95MiB": 208.941,
+        "maxMiB": 208.945,
+        "lastMiB": 208.945,
+        "above": [
+          {
+            "bytes": 398458880,
+            "estimatedSeconds": 0,
+            "longestSeconds": 0
+          },
+          {
+            "bytes": 400000000,
+            "estimatedSeconds": 0,
+            "longestSeconds": 0
+          }
+        ]
+      },
+      "tick": {
+        "count": 1200,
+        "tps": 19.998,
+        "meanMs": 0.916,
+        "p99UpperMs": 2.6,
+        "maxMs": 3.755
+      }
+    },
+    "gcWholeRun": {
+      "full": 0,
+      "firstAfterMiB": 6,
+      "lastAfterMiB": 37,
+      "pauses": 30,
+      "p99Ms": 9.069,
+      "maxMs": 9.069
+    }
+  }
+]

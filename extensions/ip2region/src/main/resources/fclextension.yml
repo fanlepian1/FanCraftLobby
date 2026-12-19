@@ -1,0 +1,6 @@
+name: FCL-IP2Region
+version: 0.8.0
+api-version: "0.7"
+author: FanCraft
+main: cn.fancraft.ip2region.IP2Region
+dependencies: []

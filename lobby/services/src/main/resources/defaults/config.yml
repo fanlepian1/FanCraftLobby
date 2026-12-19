@@ -1,0 +1,5 @@
+config-version: 1
+# 大厅标识。小写英文开头，最多 32 个字母、数字或连字符。默认 lobby，重启生效。
+server-id: lobby
+# 并发上限。整数 1～50，默认 50，重启生效。
+max-players: 50

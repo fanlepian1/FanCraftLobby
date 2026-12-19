@@ -1,0 +1,16 @@
+config-version: 1
+# generated 创建石英广场，其他名称对应 worlds/<名称>/region。世界和场景重启生效。
+source: generated
+# 固定出生点为 x,y,z,yaw,pitch。可选 alternatives 为额外安全随机出生点列表。
+spawn: [8.5, 65, 8.5, 0, 0]
+# alternatives: [[10.5, 65, 8.5], [6.5, 65, 8.5]]
+# 相对出生点的正方形活动半径，4～1000000 格。触及救援高度或越界返回固定点。
+radius: 56
+min-y: 0
+max-y: 140
+rescue-y: 36
+# 核心预热半径 0～4 区块，外围无观察者 5～600 秒后回收。
+warmup: 1
+idle-seconds: 15
+# 固定游戏时间，0～23999 刻。
+time: 6000

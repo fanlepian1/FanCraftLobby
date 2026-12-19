@@ -1,0 +1,7 @@
+name: Greeter
+version: 1.0.0
+api-version: "0.7"
+main: example.Greeter
+author: FanCraft
+dependencies: []
+soft-dependencies: []

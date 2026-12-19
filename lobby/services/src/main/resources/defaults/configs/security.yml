@@ -1,0 +1,7 @@
+config-version: 2
+# Velocity 转发密钥的环境变量名称。请勿在本文件写入密钥本身。重启生效。
+secret-env: FCL_FORWARDING_SECRET
+# 玩家命令全局冷却毫秒数，0～60000，热重载。
+command-cooldown-ms: 150
+# 允许加载的第三方扩展名，最多 16 个，重启生效。只允许已审核的 JAR。
+trusted-extensions: []

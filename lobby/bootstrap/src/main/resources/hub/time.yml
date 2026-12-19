@@ -1,0 +1,7 @@
+config-version: 1
+# fixed 采用 world.time，real 跟随当地时间，vanilla 为原版速度，cycle 自定义周期。
+mode: fixed
+timezone: Asia/Shanghai
+offset-ticks: 0
+cycle-seconds: 1200
+weather: clear

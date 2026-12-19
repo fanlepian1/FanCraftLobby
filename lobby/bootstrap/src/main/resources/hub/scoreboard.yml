@@ -1,0 +1,16 @@
+config-version: 1
+enabled: true
+interval-seconds: 2
+show-numbers: false
+titles: ["<gold><bold>FanCraft <white>大厅", "<yellow><bold>FanCraft <white>大厅"]
+lines:
+  - "<gray>%date_yyyy-MM-dd%"
+  - " "
+  - "<white>%player_name%"
+  - "<gray>到访 <aqua>%player_visits% 次"
+  - "<gray>延迟 <green>%player_ping% ms"
+  - "  "
+  - "<gray>大厅 <aqua>%server_online% / %server_max%"
+  - "<gray>全网 <aqua>%network_online%"
+  - "   "
+  - "<yellow>/menu <gray>选择子服"

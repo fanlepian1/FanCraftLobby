@@ -1,0 +1,13 @@
+config-version: 1
+# proxy 表示已由代理广播，大厅不再广播。
+mode: local
+# 取消注释可开启大厅进出提示。fcl.chat.silent 免广播。
+# join: "<green>+ <white>%player_name%"
+# quit: "<red>- <white>%player_name%"
+# condition: {type: compare, key: player_visits, op: ge, value: 1}
+max-length: 120
+cooldown-ms: 1500
+repeat-ms: 10000
+format: "<dark_gray>[<aqua>大厅<dark_gray>] <yellow>%player_name% <gray>› <white>%chat_message%"
+hover: "<gold>%player_name% <gray>· 到访 %player_visits% 次"
+suggest: "/msg %player_name% "
