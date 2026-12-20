@@ -59,7 +59,7 @@ final class WorldDeployment {
         var world=new LobbyWorld(root,plan.world());
         List<HubPlan.Point> points=new ArrayList<>(plan.world().alternatives());
         points.add(plan.world().spawn());
-        plan.npcs().values().forEach(n->points.add(n.pos()));
+        plan.npcs().values().forEach(n->{points.add(n.pos());points.addAll(n.style().route());});
         plan.labels().values().forEach(n->points.add(n.pos()));
         int chunks=0,regions=0;
         String revision="generated";

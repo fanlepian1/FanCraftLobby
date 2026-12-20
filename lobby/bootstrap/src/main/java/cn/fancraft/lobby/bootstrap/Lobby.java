@@ -54,7 +54,8 @@ final class Lobby implements AutoCloseable {
     private boolean closed;
     private SqliteStore store;
     private Gameplay gameplay;
-    private ConfigFiles active;
+    private volatile ConfigFiles active;
+    private final java.util.concurrent.atomic.AtomicBoolean editing=new java.util.concurrent.atomic.AtomicBoolean();
     private long generation=1,rejected;
     private Sessions<Player> sessions;
     private volatile double tickMillis=Double.NaN;
@@ -115,7 +116,7 @@ final class Lobby implements AutoCloseable {
         ready=true;
         if (!safe && !local && System.getenv("FCL_CONTROL_URI")!=null)
             gameplay.network.start(() -> !ready || maintenance || !store.healthy());
-        CONTROL.info("READY FanCraftLobby 0.8.0 Dev id={} auth={} safe={} 127.0.0.1:{} protocol={} java={} startupMs={} {}",
+        CONTROL.info("READY FanCraftLobby 0.9.0 Dev id={} auth={} safe={} 127.0.0.1:{} protocol={} java={} startupMs={} {}",
                 boot.id(),local?"LOCAL-TEST":"VELOCITY",safe,boot.port(),MinecraftServer.PROTOCOL_VERSION,
                 Runtime.version(),(System.nanoTime()-start)/1_000_000,diagnostics());
     }
@@ -254,6 +255,12 @@ final class Lobby implements AutoCloseable {
             if (!safe) cmd.addSyntax((sender,context) -> {
                 if (sender instanceof Player p) gameplay.demo(p);
             },net.minestom.server.command.builder.arguments.ArgumentType.Literal("demo"));
+            if (!safe) {
+                var args=net.minestom.server.command.builder.arguments.ArgumentType.StringArray("edit");
+                cmd.addSyntax((sender,context)->{
+                    if (sender instanceof Player player) editNpc(player,String.join(" ",context.get(args)));
+                },net.minestom.server.command.builder.arguments.ArgumentType.Literal("npc"),args);
+            }
             var commands=MinecraftServer.getCommandManager();
             commands.register(cmd);
             ctx.own("command",() -> commands.unregister(cmd));
@@ -373,6 +380,8 @@ final class Lobby implements AutoCloseable {
         modules.register(new ModuleSpec("npc",Set.of("menu"),Set.of(),true),ctx -> {
             ctx.own("scene",gameplay.scene::close);
             gameplay.scene.replace(hub,gameplay::shared,()->{});
+            var pulse=MinecraftServer.getSchedulerManager().scheduleTask(gameplay::pulse,TaskSchedule.tick(2),TaskSchedule.tick(2));
+            ctx.own("pulse",pulse::cancel);
             listen(ctx,PlayerEntityInteractEvent.class,e -> {
                 Player p=e.getPlayer();
                 if (e.getTarget() instanceof Player other) {
@@ -408,7 +417,7 @@ final class Lobby implements AutoCloseable {
     private Path exportDiagnostics() throws IOException {
         Path reports=Files.createDirectories(root.resolve("logs/reports"));
         Path file=Files.createTempFile(reports,"diagnostics-",".txt");
-        var report=new StringBuilder("FanCraftLobby 0.8.0 Dev / API 0.7.0 / schema 1\n");
+        var report=new StringBuilder("FanCraftLobby 0.9.0 Dev / API 0.7.0 / schema 1\n");
         report.append("server=").append(boot.id()).append(" local=").append(local)
                 .append(" safe=").append(safe).append(" java=").append(Runtime.version())
                 .append(" protocol=").append(MinecraftServer.PROTOCOL_VERSION)
@@ -417,6 +426,44 @@ final class Lobby implements AutoCloseable {
         for (var status:modules.status()) report.append(status).append('\n');
         Files.writeString(file,report);
         return root.relativize(file);
+    }
+
+    private boolean editor(Player p) {
+        synchronized (gameplay) {return gameplay.current(p)!=null && gameplay.permitted(p,"fcl.npc.edit");}
+    }
+    private void editNpc(Player p,String command) {
+        if (!editor(p)) { p.sendMessage("没有权限。");return; }
+        if (!editing.compareAndSet(false,true)) { p.sendMessage("正在编辑，请稍后重试。");return; }
+        var at=p.getPosition();
+        Thread.startVirtualThread(()->{
+            try {
+                synchronized (this) {
+                    if (closed || !editor(p)) return;
+                    if (command.equals("list")) {
+                        p.sendMessage(String.join(", ",new java.util.TreeSet<>(active.validate().content().hub().npcs().keySet())));
+                        return;
+                    }
+                    var disk=ConfigFiles.capture(root);
+                    if (!active.equals(disk)) throw new IllegalArgumentException("磁盘配置尚未发布，请先检查并重载");
+                    var next=NpcEditor.change(disk,command,at);
+                    var parsed=next.validate();
+                    if (!editor(p)) return;
+                    String id=disk.install(root,next);
+                    if (id.equals("unchanged")) {p.sendMessage("配置未变化");return;}
+                    try { publish(next,parsed,"npc",p); }
+                    catch (RuntimeException error) {
+                        if (ConfigFiles.capture(root).equals(next)) next.install(root,disk);
+                        CONTROL.warn("NPC edit rollback previous={}",id);
+                        throw error;
+                    }
+                    CONTROL.info("NPC EDIT actor={} op={} previous={} generation={}",p.getUuid(),command.split(" ")[0],id,generation);
+                    p.sendMessage("NPC 已更新，备份 "+id);
+                }
+            } catch (RuntimeException | IOException ex) {
+                CONTROL.warn("NPC EDIT REJECTED actor={} error={}",p.getUuid(),publicError(ex));
+                if (p.isOnline()) p.sendMessage("编辑失败 "+publicError(ex));
+            } finally {editing.set(false);}
+        });
     }
 
     synchronized void command(String line) throws IOException {
@@ -487,11 +534,16 @@ final class Lobby implements AutoCloseable {
         if (parts.length==4) gameplay.requireSingleMenu(parsed.content().hub(),parts[3]);
         if (!parsed.settings().boot().equals(boot)) throw new IllegalArgumentException("启动配置已变更，需要重启 "+changed);
         if (gameplay.restartRequired(parsed.content())) throw new IllegalArgumentException("地图、保护或显隐默认值变更需要重启 "+changed);
-        // Parse on the console thread. Publish only at tick start, in the same critical section as player actions.
+        return publish(candidate,parsed,scope,null);
+    }
+    private String publish(ConfigFiles candidate,ConfigFiles.Parsed parsed,String scope,Player editor) {
+        var changed=active.changes(candidate);
+        // Parse off-thread and publish at a tick boundary.
         var done=new java.util.concurrent.CompletableFuture<Void>();
         MinecraftServer.getSchedulerManager().scheduleNextTick(()->{
             try {
                 synchronized (gameplay) {
+                    if (editor!=null && !editor(editor)) throw new IllegalStateException("会话或权限已失效");
                     gameplay.replace(parsed.settings(),parsed.content(),changed,scope.equals("all"));
                     apply(parsed.settings());
                 }

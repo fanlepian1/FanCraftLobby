@@ -97,7 +97,9 @@ public final class Load {
                 var type=PacketVanilla.SERVER_PACKET_PARSER.stateRegistry(state).packetInfo(varInt(data)).packetClass();
                 if(network && index==0 && state==ConnectionState.CONFIGURATION && !type.getSimpleName().equals("RegistryDataPacket"))
                     System.out.println("CONFIG "+type.getSimpleName());
-                if(features && index==0 && (type==ScoreboardObjectivePacket.class ||
+                if(features && index==0 && (type==EntityAnimationPacket.class || type==EntityEquipmentPacket.class ||
+                        type==TeamsPacket.class || type==EntityHeadLookPacket.class || type==EntityRotationPacket.class ||
+                        type==ParticlePacket.class || type==ScoreboardObjectivePacket.class ||
                         type==PlayerListHeaderAndFooterPacket.class || type==SetPassengersPacket.class ||
                         type==SystemChatPacket.class || type==TimeUpdatePacket.class || type==ChangeGameStatePacket.class))
                     System.out.println("PACKET "+type.getSimpleName());
@@ -292,6 +294,8 @@ public final class Load {
                         bot.send(new ClientHeldItemChangePacket((short)1));
                         bot.send(new ClientPlayerBlockPlacementPacket(PlayerHand.MAIN,new Pos(9,64,8),
                                 net.minestom.server.instance.block.BlockFace.TOP,.5f,1,.5f,false,false,1));
+                    } else if(action.equals("far") || action.equals("near")) {
+                        bot.send(new ClientPlayerPositionAndRotationPacket(bot.spawn.add(action.equals("far")?10:0,0,0),true,false));
                     } else if(action.equals("move")) {
                         bot.send(new ClientPlayerPositionAndRotationPacket(bot.spawn.add(.4,0,.4),true,false));
                     } else bot.send(new ClientCommandChatPacket(action));

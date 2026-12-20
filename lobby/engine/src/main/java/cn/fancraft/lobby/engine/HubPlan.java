@@ -20,8 +20,8 @@ public record HubPlan(World world,Protection protection,Map<String,Npc> npcs,Map
         }
     }
     public record Protection(String mode,boolean flight,boolean collision) {}
-    public record Skin(String name,UUID uuid,String textures,String signature) {}
-    public record Npc(String type,Point pos,String name,Skin skin,double distance,long cooldown,Map<String,String> actions) {}
+    public record Skin(String name,UUID uuid,String textures,String signature,String png,String cape,boolean slim) {}
+    public record Npc(String type,Point pos,String name,Skin skin,double distance,long cooldown,Map<String,String> actions,NpcStyle style) {}
     public record Label(Point pos,List<String> lines) {}
     public record Icon(String item,Map<String,String> actions) {}
     public record Menu(String type,int size,Template title,String permission,Map<Integer,Icon> slots,int timeout) {}
@@ -58,7 +58,7 @@ public record HubPlan(World world,Protection protection,Map<String,Npc> npcs,Map
         if (f.take(key) instanceof Integer n && n>=min && n<=max) return n;
         throw f.bad(key+" 应为整数 "+min+"～"+max);
     }
-    private static Point point(Object raw) {
+    static Point point(Object raw) {
         if (!(raw instanceof List<?> list) || list.size()!=3 && list.size()!=5)
             throw new IllegalArgumentException("坐标需要 [x,y,z] 或 [x,y,z,yaw,pitch]");
         double[] v=new double[5];
@@ -71,7 +71,7 @@ public record HubPlan(World world,Protection protection,Map<String,Npc> npcs,Map
                 || Math.abs(v[3])>360 || Math.abs(v[4])>90) throw new IllegalArgumentException("坐标或朝向越界");
         return new Point(v[0],v[1],v[2],(float)v[3],(float)v[4]);
     }
-    private static Point check(World world,Point pos) {
+    static Point check(World world,Point pos) {
         if (!world.inside(pos.x(),pos.y(),pos.z()) || pos.y()<=world.rescue())
             throw new IllegalArgumentException("场景坐标超出范围 "+pos);
         return pos;
@@ -114,7 +114,7 @@ public record HubPlan(World world,Protection protection,Map<String,Npc> npcs,Map
         entries(sections.get("npc"),"npcs","npc",128).forEach((id,raw) -> {
             var f=new Fields(raw,id);
             String type=f.string("type");
-            if (!Set.of("mannequin","villager","armor_stand","allay","cat","interaction").contains(type))
+            if (!Set.of("mannequin","villager","armor_stand","allay","cat","interaction","item_display","block_display","text_display").contains(type))
                 throw f.bad("未知 NPC 类型");
             Point pos=check(world,point(f.take("position")));
             String name=f.string("name");
@@ -131,7 +131,11 @@ public record HubPlan(World world,Protection protection,Map<String,Npc> npcs,Map
                 String uuid=profile.or("uuid",null);
                 String texture=profile.or("textures",null);
                 String signature=profile.or("signature",null);
+                String png=NpcStyle.image(profile,"png"),cape=NpcStyle.image(profile,"cape");
+                boolean slim=profile.flag("slim");
                 profile.done();
+                if (png!=null && username==null && uuid==null && texture==null) username="Steve";
+                if (slim && png==null) throw f.bad("slim 须配合 png");
                 if ((username==null?0:1)+(uuid==null?0:1)+(texture==null?0:1)!=1 ||
                         (signature==null)!=(texture==null)) throw f.bad("皮肤须选择名称、UUID 或带签名的 textures");
                 if (username!=null && !username.matches("[A-Za-z0-9_]{1,16}")) throw f.bad("无效皮肤名");
@@ -140,11 +144,13 @@ public record HubPlan(World world,Protection protection,Map<String,Npc> npcs,Map
                     Base64.getDecoder().decode(texture);
                     Base64.getDecoder().decode(signature);
                 }
-                skin=new Skin(username,uuid==null?null:UUID.fromString(uuid),texture,signature);
+                skin=new Skin(username,uuid==null?null:UUID.fromString(uuid),texture,signature,png,cape,slim);
             }
-            npcs.put(id,new Npc(type,pos,name,skin,distance,cooldown,bindings(f,program)));
+            npcs.put(id,new Npc(type,pos,name,skin,distance,cooldown,bindings(f,program),NpcStyle.parse(f,type,world,pos,program)));
             f.done();
         });
+        if (npcs.values().stream().filter(n->!n.style().route().isEmpty()).count()>16)
+            throw new IllegalArgumentException("最多 16 个巡逻 NPC");
         var labels=new HashMap<String,Label>();
         entries(sections.get("hologram"),"holograms","hologram",128).forEach((id,raw) -> {
             var f=new Fields(raw,id);

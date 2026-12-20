@@ -25,6 +25,12 @@ public final class Main {
                 WorldDeployment.run(Path.of(".").toAbsolutePath().normalize(),args);
                 return;
             }
+            if (args.length==1 && args[0].equals("--npc-pack")) {
+                System.setProperty("logback.configurationFile","logback-preflight.xml");
+                Path root=Path.of(".").toAbsolutePath().normalize();
+                System.out.println("NPC PACK "+NpcPack.export(root,ConfigFiles.capture(root).validate().content().hub()));
+                return;
+            }
             var options=Set.of(args);
             if (!Set.of("--local","--safe","--check","--init","--migrate").containsAll(options))
                 throw new IllegalArgumentException("支持 --local --safe --check --init --migrate");

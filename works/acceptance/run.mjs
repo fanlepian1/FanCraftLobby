@@ -13,7 +13,7 @@ import assert from 'node:assert/strict';
 
 const str={type:'string'};
 const {values:o}=parseArgs({options:{seconds:str,warmup:str,view:str,gc:str,map:str,spawn:str,
-  fixture:str,soak:{type:'boolean'},bare:{type:'boolean'}}});
+  fixture:str,dynamic:{type:'boolean'},soak:{type:'boolean'},bare:{type:'boolean'}}});
 const number=(arg,def,min,max)=>{
   const n=Number(arg??def);
   assert(Number.isInteger(n)&&n>=min&&n<=max,'expected '+min+'..'+max);
@@ -32,6 +32,12 @@ const env=sandbox(),{path,read,write,cli,cwd}=env;
 console.log(cwd);
 const begin=performance.now();
 stage(env,o.map??o.fixture,o.spawn?.split(',').map(Number));
+if(o.dynamic){
+  const file='staging/test/modules/npc/config.yml';
+  write(file,read(file).replace(/    type: mannequin/g,
+    '    type: mannequin\n    range: 16\n    look: viewer\n    glow: gold\n    equipment: {main-hand: compass}\n    poses: [wave, stand, sneak, stand]')
+    .replace(/    type: villager/g,'    type: villager\n    look: nearest\n    range: 16'));
+}
 const xdb=o.bare?null:official(env);
 const socket=createServer();
 socket.listen(0,'127.0.0.1');
@@ -42,7 +48,7 @@ write('configs/network.yml','config-version: 1\nport: '+port+'\n');
 write('configs/performance.yml',read('configs/performance.yml').replace('chunk-view-distance: 3','chunk-view-distance: '+view));
 const world=cli('--world-apply','test');
 assert.match(world,/WORLD OK .*npc=25 holograms=20 menus=5/);
-const meta={version:'0.8.0',jarSHA256:sha(jar),clientSHA256:sha(client),
+const meta={dynamic:!!o.dynamic,version:'0.9.0',jarSHA256:sha(jar),clientSHA256:sha(client),
   start:new Date().toISOString(),platform:process.platform,kernel:os.release(),cpu:os.cpus()[0]?.model,
   availableProcessors:os.availableParallelism(),totalMemory:os.totalmem(),gc,view,seconds,warmup,flags,
   java:execFileSync(java,['--version'],{encoding:'utf8'}).split(/\r?\n/)[0],auth:'local loopback',protocol:'1.21.11',
@@ -149,7 +155,8 @@ try {
     await population(n);
     await hold(n===50?'warmup':'ramp',n,n===50?warmup:3);
   }
-  await hold('steady',50,seconds);
+  const steady=await hold('steady',50,seconds);
+  if(o.dynamic) assert(steady.npcTurns>0 && steady.npcFrames>0);
   await population(30);
   await population(50);
   await hold('rejoin',50,4);

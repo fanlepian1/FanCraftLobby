@@ -45,6 +45,7 @@ final class Gameplay implements AutoCloseable {
     };
 
     static void initialize(Path root) throws IOException {
+        Files.createDirectories(root.resolve("modules/npc/skins"));
         Path folder=Files.createDirectories(root.resolve("modules/shared"));
         install(folder.resolve("engine.yml"),"/engine.yml");
         install(folder.resolve("lobby.yml"),"/hub/lobby.yml");
@@ -65,7 +66,9 @@ final class Gameplay implements AutoCloseable {
     static Content read(Map<String,String> root) throws IOException {
         Program program=PlanLoader.read(root,REGISTRY);
         if (!program.groups().containsKey(JOIN)) throw new IllegalArgumentException("缺少 "+JOIN);
-        return new Content(program,HubPlan.read(root,program),FeaturePlan.read(root,program));
+        var hub=HubPlan.read(root,program);
+        hub.npcs().values().forEach(NpcActor::validate);
+        return new Content(program,hub,FeaturePlan.read(root,program));
     }
 
     private final SqliteStore store;
@@ -117,6 +120,7 @@ final class Gameplay implements AutoCloseable {
     }
     synchronized boolean restartRequired(Content next) { return hub.restartRequired(next.hub()); }
     int commandCooldown() { return config.commandCooldown(); }
+    synchronized void pulse() { if (!closed) scene.pulse(this); }
     synchronized void labels() { if (!closed && labelSeconds++%(1<<pressure.level())==0) scene.tick(); }
     synchronized void replace(Settings settings,Content next,Set<String> changed,boolean refreshExtensions) {
         if (closed) throw new IllegalStateException("大厅已关闭");
@@ -137,8 +141,9 @@ final class Gameplay implements AutoCloseable {
         config=settings;
         if (engine) program=next.program();
         hub=next.hub();
+        var ids=entities?scene.firstKeys():Set.<String>of();
         for (var user:users.values()) {
-            if (entities) user.npcReady.keySet().removeIf(Entity::isRemoved);
+            if (entities) user.firstSeen.retainAll(ids);
             if (engine) {
                 user.engine.replace(program);
                 user.clearBar();
@@ -229,14 +234,14 @@ final class Gameplay implements AutoCloseable {
     }
     synchronized void npc(Player player,Entity target,boolean right,PlayerHand hand) {
         var user=current(player);
-        var def=scene.target(player,target);
-        if (user==null || def==null || player.getOpenInventory()!=null) return;
+        var actor=scene.target(player,target);
+        if (user==null || actor==null || !actor.allowed(player,user) || player.getOpenInventory()!=null || hand==PlayerHand.OFF) return;
+        var def=actor.def;
         String action=PlayerPanel.action(def.actions(),right,player.isSneaking());
         long now=System.nanoTime();
-        if (action==null || now<user.npcReady.getOrDefault(target,Long.MIN_VALUE)) return;
+        if (action==null || !actor.roll(user,"click",now)) return;
         if (user.router.route(new Input(player.getAliveTicks(),"npc:"+action,hand==PlayerHand.OFF))==Result.HANDLED) {
             npcClicks++;
-            user.npcReady.put(target,now+def.cooldown()*1_000_000);
         }
     }
     synchronized void click(Player player,ClientClickWindowPacket packet) {
@@ -302,7 +307,16 @@ final class Gameplay implements AutoCloseable {
         private final Engine engine;
         private final Variables.Frame values;
         private final PlayerPanel panel;
-        private final Map<Entity,Long> npcReady=new HashMap<>();
+        private final Set<String> firstSeen=new HashSet<>();
+        boolean firstNpc(String key,boolean persistent) {
+            if (!firstSeen.add(key)) return false;
+            if (persistent) {
+                if (Boolean.TRUE.equals(preference(key))) return false;
+                try { preference(key,true); }
+                catch (RuntimeException ex) { Lobby.CONTROL.warn("NPC 首次接近记录未写入");return false; }
+            }
+            return true;
+        }
         private volatile String visibility;
         private long switchAt=Long.MIN_VALUE,homeAt=Long.MIN_VALUE;
         private final InteractionService router=new InteractionService();
@@ -320,6 +334,7 @@ final class Gameplay implements AutoCloseable {
         }
 
         void close() {
+            scene.forget(player,this);
             view.clearBoard();
             extensions.each(ext -> ext.leave(player));
             community.leave(player);
