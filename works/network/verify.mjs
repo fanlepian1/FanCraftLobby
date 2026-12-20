@@ -13,11 +13,12 @@ const fixtureArg=process.argv.find(arg=>arg.startsWith('--fixture='));
 const fixture=fixtureArg?resolve(fixtureArg.slice(10),'region'):null;
 process.chdir('cache/network');
 const read=p=>readFileSync(p,'utf8'), write=writeFileSync;
-const v09=process.argv.includes('--v09');
+const v10=process.argv.includes('--v10');
+const v09=v10||process.argv.includes('--v09');
 const v08=v09||process.argv.includes('--v08');
 const v07=v08||process.argv.includes('--v07');
 const v06=v07||process.argv.includes('--v06');
-const release=v09?'0.9.0':v08?'0.8.0':v07?'0.7.0':'0.6.0';
+const release=v10?'0.10.0':v09?'0.9.0':v08?'0.8.0':v07?'0.7.0':'0.6.0';
 const jar=name=>dist+'/FanCraft'+name+(v06?'-'+release+'.jar':'-0.5.0.jar');
 const random=()=>randomBytes(32).toString('hex');
 const secret=random(), nodes=['lobby','waiting','survival','fabric'], ports={}, tokens={};
@@ -35,7 +36,9 @@ for(const key of nodes) tokens['FCL_TOKEN_'+key.toUpperCase()]=random();
 for(const dir of ['lobby','waiting','proxy/plugins/fancraft','paper/plugins','fabric/mods','fabric/config'])
   mkdirSync(dir,{recursive:true});
 for(const key of ['lobby','waiting']){
-  execFileSync('java',['-jar',jar('Lobby'),'--init'],{cwd:key});
+  // Keep the running JVM's class path independent of subsequent Gradle builds.
+  copyFileSync(jar('Lobby'),key+'/integration-lobby.jar');
+  execFileSync('java',['-jar','integration-lobby.jar','--init'],{cwd:key});
   if(v06){
     mkdirSync(key+'/extensions/FCL-IP2Region',{recursive:true});
     for(const mod of ['GSit','IP2Region']) copyFileSync(dist+'/FCL-'+mod+'-'+release+'.jar',key+'/extensions/FCL-'+mod+'.jar');
@@ -111,7 +114,7 @@ for(const name of ['survival','fabric']){
   links.set(name,{gate,sockets});
 }
 const env=id=>({FCL_CONTROL_URI:'ws://127.0.0.1:'+(links.get(id)?.gate.address().port??ports.control),FCL_NODE_ID:id,FCL_NODE_TOKEN:tokens['FCL_TOKEN_'+id.toUpperCase()]});
-const hub=id=>run(id,['-Xms64m','-Xmx160m','-XX:TieredStopAtLevel=1','-XX:CICompilerCount=2','-Xss512k','-jar',jar('Lobby')],{...env(id),FCL_FORWARDING_SECRET:secret});
+const hub=id=>run(id,['-Xms64m','-Xmx160m','-XX:TieredStopAtLevel=1','-XX:CICompilerCount=2','-Xss512k','-jar','integration-lobby.jar'],{...env(id),FCL_FORWARDING_SECRET:secret});
 try {
   if(v08 && fixture){
     const name='test-'+random().slice(0,12);

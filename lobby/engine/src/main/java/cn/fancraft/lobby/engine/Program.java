@@ -6,8 +6,9 @@ import java.util.*;
 import java.util.function.Function;
 
 /** 完整编译后的只读资源；所有引用在发布前解析。 */
-public record Program(Map<String,Group> groups,Map<String,Item> items,ZoneId zone,Set<String> menuTargets) {
+public record Program(Map<String,Group> groups,Map<String,Item> items,ZoneId zone,Set<String> menuTargets,Map<String,Object> conditions) {
     public Program {
+        conditions=Map.copyOf(conditions);
         groups=Map.copyOf(groups);
         items=Map.copyOf(items);
         menuTargets=Set.copyOf(menuTargets);
@@ -21,9 +22,9 @@ public record Program(Map<String,Group> groups,Map<String,Item> items,ZoneId zon
         Boolean test(Engine.Run run);
     }
     public record RenderedItem(String id,String material,int count,Component name,List<Component> lore,
-                               boolean glow,String model,Integer modelData) {}
+                               boolean glow,String model,Integer modelData,ItemStyle style) {}
     public record Item(String id,String material,int maximum,String amount,Template name,List<Template> lore,
-                       boolean glow,String model,Integer modelData,String use,String left,String shiftLeft,String shiftRight) {
+                       boolean glow,String model,Integer modelData,String use,String left,String shiftLeft,String shiftRight,ItemStyle style) {
         public Item { lore=List.copyOf(lore); }
         public String action(boolean right,boolean shift) {
             if (right) return shift && shiftRight!=null?shiftRight:use;
@@ -39,7 +40,7 @@ public record Program(Map<String,Group> groups,Map<String,Item> items,ZoneId zon
                 count=1;
                 lines.add(Component.text("数量 "+n.substring(0,Math.min(n.length(),48))));
             }
-            return new RenderedItem(id,material,count,name==null?null:name.render(input),List.copyOf(lines),glow,model,modelData);
+            return new RenderedItem(id,material,count,name==null?null:name.render(input),List.copyOf(lines),glow,model,modelData,style);
         }
     }
 }

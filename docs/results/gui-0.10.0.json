@@ -1,0 +1,1116 @@
+{
+  "meta": {
+    "dynamic": true,
+    "version": "0.10.0",
+    "jarSHA256": "a1ad09b687eb366316b2e4ee07d9d5e8b7f4fd5f6dbd3144b47beb13d8752cce",
+    "clientSHA256": "cca115acfcabffa96e53eb4293326ed581147e6b20cb11edd37bc5cad039beb5",
+    "start": "2026-12-20T03:31:29.986Z",
+    "platform": "win32",
+    "kernel": "10.0.26300",
+    "cpu": "Intel(R) Core(TM) Ultra X7 358H",
+    "availableProcessors": 16,
+    "totalMemory": 33873752064,
+    "gc": "A",
+    "view": 3,
+    "seconds": 60,
+    "warmup": 8,
+    "flags": [
+      "-XX:ActiveProcessorCount=4",
+      "-Xms64m",
+      "-Xmx160m",
+      "-XX:+UseSerialGC",
+      "-XX:TieredStopAtLevel=1",
+      "-XX:CICompilerCount=2",
+      "-Xss512k",
+      "-Xlog:gc:file=gc.log:uptimemillis,level,tags:filecount=0"
+    ],
+    "java": "openjdk 25.0.4.1 2026-08-18 LTS",
+    "auth": "local loopback",
+    "protocol": "1.21.11",
+    "map": "replacement fixture",
+    "scene": "candidate digest=a415e761f422b003a04b051291992e5c5c38f0742974873f46669feb0841aa10 regions=4 chunks=289 loaded=9 spawn=Pos[x=8.5, y=65.0, z=8.5, yaw=0.0, pitch=0.0] npc=25 holograms=20 menus=5",
+    "preflightMs": 4705,
+    "extensions": [
+      "GSit",
+      "IP2Region"
+    ],
+    "xdb": "b2a4513fb7f0a2fb4c7e17f47cb6628f5c7bf9a701678ebd49d09636ec861996",
+    "guiAnimation": true,
+    "workload": "15 mannequin + 10 villager, 20x4 holograms, 5x54 menus, 5 hotbar, 10 scoreboard lines and dynamic Tab",
+    "bootMs": 1919,
+    "protocolId": 774,
+    "complete": true,
+    "end": "2026-12-20T03:33:35.018Z"
+  },
+  "notes": [
+    "short run <30min",
+    "soak <24h",
+    "not Debian",
+    "substitute map",
+    "offline clients"
+  ],
+  "badSamples": 0,
+  "peakPressure": 0,
+  "allStagesPeakMiB": 165.832,
+  "minHostAvailableMiB": 4557.742,
+  "gcWholeRun": {
+    "full": 1,
+    "firstAfterMiB": 4,
+    "lastAfterMiB": 36,
+    "pauses": 85,
+    "p99Ms": 38.105,
+    "maxMs": 38.105
+  },
+  "idle": {
+    "last": {
+      "online": 0,
+      "boards": 0,
+      "queue": 0,
+      "pending": 0,
+      "menus": 0,
+      "listeners": 3,
+      "entities": 105,
+      "chunks": 9,
+      "sceneParts": 45,
+      "scenePins": 5,
+      "sceneCreated": 105,
+      "threads": 23,
+      "heapBytes": 40206120,
+      "committedBytes": 68943872,
+      "metaBytes": 29068616,
+      "directBytes": 0
+    },
+    "seconds": 3.013,
+    "samples": 3,
+    "longestInterval": 1.008,
+    "peak": {
+      "heapBytes": 40206120,
+      "committedBytes": 68943872,
+      "metaBytes": 29068616,
+      "directBytes": 0,
+      "threads": 23,
+      "queue": 0,
+      "entities": 105,
+      "chunks": 9,
+      "pending": 0,
+      "pressure": 0,
+      "online": 0,
+      "samplePeakBytes": 0,
+      "menus": 0,
+      "scenePins": 5,
+      "listeners": 3
+    },
+    "delta": {
+      "gcCount": 0,
+      "gcMs": 0,
+      "npcTurns": 0,
+      "npcFrames": 0,
+      "npcMoves": 0,
+      "npcEvents": 0,
+      "clicks": 0,
+      "opens": 0,
+      "npcClicks": 0,
+      "hotbarUses": 0,
+      "unloaded": 0,
+      "failed": 0,
+      "extErrors": 0,
+      "rescues": 0
+    },
+    "heapLowBytes": 37851112,
+    "meanCpuCores": 0.265,
+    "clientDeltas": {},
+    "memory": {
+      "medianMiB": 156.898,
+      "p95MiB": 156.973,
+      "maxMiB": 156.973,
+      "lastMiB": 156.973,
+      "above": [
+        {
+          "bytes": 398458880,
+          "estimatedSeconds": 0,
+          "longestSeconds": 0
+        },
+        {
+          "bytes": 400000000,
+          "estimatedSeconds": 0,
+          "longestSeconds": 0
+        }
+      ]
+    },
+    "tick": {
+      "count": 60,
+      "tps": 19.917,
+      "meanMs": 0.854,
+      "p99UpperMs": 11.4,
+      "maxMs": 11.316
+    }
+  },
+  "ramp10": {
+    "last": {
+      "online": 10,
+      "boards": 10,
+      "queue": 0,
+      "pending": 0,
+      "menus": 5,
+      "listeners": 3,
+      "entities": 115,
+      "chunks": 81,
+      "sceneParts": 45,
+      "scenePins": 5,
+      "sceneCreated": 105,
+      "threads": 26,
+      "heapBytes": 37886680,
+      "committedBytes": 68943872,
+      "metaBytes": 30679464,
+      "directBytes": 18
+    },
+    "seconds": 3.006,
+    "samples": 3,
+    "longestInterval": 1.013,
+    "peak": {
+      "heapBytes": 47610288,
+      "committedBytes": 68943872,
+      "metaBytes": 30679464,
+      "directBytes": 18,
+      "threads": 26,
+      "queue": 0,
+      "entities": 115,
+      "chunks": 81,
+      "pending": 0,
+      "pressure": 0,
+      "online": 10,
+      "samplePeakBytes": 169332736,
+      "menus": 5,
+      "scenePins": 5,
+      "listeners": 3
+    },
+    "delta": {
+      "gcCount": 1,
+      "gcMs": 4,
+      "npcTurns": 3765,
+      "npcFrames": 25,
+      "npcMoves": 0,
+      "npcEvents": 0,
+      "clicks": 29,
+      "opens": 30,
+      "npcClicks": 3,
+      "hotbarUses": 4,
+      "unloaded": 0,
+      "failed": 0,
+      "extErrors": 0,
+      "rescues": 0
+    },
+    "heapLowBytes": 33576672,
+    "meanCpuCores": 0.281,
+    "clientDeltas": {
+      "rx": 547645,
+      "tx": 24300,
+      "chunks": 0
+    },
+    "memory": {
+      "medianMiB": 159.84,
+      "p95MiB": 163.426,
+      "maxMiB": 163.426,
+      "lastMiB": 159.84,
+      "above": [
+        {
+          "bytes": 398458880,
+          "estimatedSeconds": 0,
+          "longestSeconds": 0
+        },
+        {
+          "bytes": 400000000,
+          "estimatedSeconds": 0,
+          "longestSeconds": 0
+        }
+      ]
+    },
+    "tick": {
+      "count": 60,
+      "tps": 19.96,
+      "meanMs": 1.167,
+      "p99UpperMs": 4.9,
+      "maxMs": 4.88
+    }
+  },
+  "ramp20": {
+    "last": {
+      "online": 20,
+      "boards": 20,
+      "queue": 0,
+      "pending": 0,
+      "menus": 8,
+      "listeners": 3,
+      "entities": 125,
+      "chunks": 81,
+      "sceneParts": 45,
+      "scenePins": 5,
+      "sceneCreated": 105,
+      "threads": 26,
+      "heapBytes": 36816672,
+      "committedBytes": 68943872,
+      "metaBytes": 30679464,
+      "directBytes": 29
+    },
+    "seconds": 3.01,
+    "samples": 3,
+    "longestInterval": 1.009,
+    "peak": {
+      "heapBytes": 48792144,
+      "committedBytes": 68943872,
+      "metaBytes": 30679464,
+      "directBytes": 29,
+      "threads": 26,
+      "queue": 0,
+      "entities": 125,
+      "chunks": 81,
+      "pending": 0,
+      "pressure": 0,
+      "online": 20,
+      "samplePeakBytes": 169332736,
+      "menus": 9,
+      "scenePins": 5,
+      "listeners": 3
+    },
+    "delta": {
+      "gcCount": 1,
+      "gcMs": 2,
+      "npcTurns": 7211,
+      "npcFrames": 50,
+      "npcMoves": 0,
+      "npcEvents": 0,
+      "clicks": 56,
+      "opens": 55,
+      "npcClicks": 4,
+      "hotbarUses": 6,
+      "unloaded": 0,
+      "failed": 0,
+      "extErrors": 0,
+      "rescues": 0
+    },
+    "heapLowBytes": 36816672,
+    "meanCpuCores": 0.363,
+    "clientDeltas": {
+      "rx": 1318876,
+      "tx": 48409,
+      "chunks": 24
+    },
+    "memory": {
+      "medianMiB": 160.262,
+      "p95MiB": 161.156,
+      "maxMiB": 161.156,
+      "lastMiB": 160.262,
+      "above": [
+        {
+          "bytes": 398458880,
+          "estimatedSeconds": 0,
+          "longestSeconds": 0
+        },
+        {
+          "bytes": 400000000,
+          "estimatedSeconds": 0,
+          "longestSeconds": 0
+        }
+      ]
+    },
+    "tick": {
+      "count": 60,
+      "tps": 19.934,
+      "meanMs": 1.215,
+      "p99UpperMs": 4.3,
+      "maxMs": 4.279
+    }
+  },
+  "ramp30": {
+    "last": {
+      "online": 30,
+      "boards": 30,
+      "queue": 0,
+      "pending": 0,
+      "menus": 15,
+      "listeners": 3,
+      "entities": 135,
+      "chunks": 81,
+      "sceneParts": 45,
+      "scenePins": 5,
+      "sceneCreated": 105,
+      "threads": 26,
+      "heapBytes": 32415856,
+      "committedBytes": 68943872,
+      "metaBytes": 30680080,
+      "directBytes": 39
+    },
+    "seconds": 3.012,
+    "samples": 3,
+    "longestInterval": 1.01,
+    "peak": {
+      "heapBytes": 50284072,
+      "committedBytes": 68943872,
+      "metaBytes": 30680080,
+      "directBytes": 39,
+      "threads": 26,
+      "queue": 0,
+      "entities": 135,
+      "chunks": 81,
+      "pending": 0,
+      "pressure": 0,
+      "online": 30,
+      "samplePeakBytes": 169332736,
+      "menus": 15,
+      "scenePins": 5,
+      "listeners": 3
+    },
+    "delta": {
+      "gcCount": 2,
+      "gcMs": 3,
+      "npcTurns": 10636,
+      "npcFrames": 25,
+      "npcMoves": 0,
+      "npcEvents": 0,
+      "clicks": 87,
+      "opens": 87,
+      "npcClicks": 6,
+      "hotbarUses": 11,
+      "unloaded": 0,
+      "failed": 0,
+      "extErrors": 0,
+      "rescues": 0
+    },
+    "heapLowBytes": 32415856,
+    "meanCpuCores": 0.41,
+    "clientDeltas": {
+      "rx": 2507132,
+      "tx": 72905,
+      "chunks": 48
+    },
+    "memory": {
+      "medianMiB": 160.926,
+      "p95MiB": 161.184,
+      "maxMiB": 161.184,
+      "lastMiB": 161.184,
+      "above": [
+        {
+          "bytes": 398458880,
+          "estimatedSeconds": 0,
+          "longestSeconds": 0
+        },
+        {
+          "bytes": 400000000,
+          "estimatedSeconds": 0,
+          "longestSeconds": 0
+        }
+      ]
+    },
+    "tick": {
+      "count": 60,
+      "tps": 19.923,
+      "meanMs": 1.454,
+      "p99UpperMs": 5.4,
+      "maxMs": 5.375
+    }
+  },
+  "warmup": {
+    "last": {
+      "online": 50,
+      "boards": 50,
+      "queue": 0,
+      "pending": 0,
+      "menus": 22,
+      "listeners": 3,
+      "entities": 155,
+      "chunks": 81,
+      "sceneParts": 45,
+      "scenePins": 5,
+      "sceneCreated": 105,
+      "threads": 26,
+      "heapBytes": 38832080,
+      "committedBytes": 68943872,
+      "metaBytes": 30694688,
+      "directBytes": 62
+    },
+    "seconds": 8.012,
+    "samples": 8,
+    "longestInterval": 1.01,
+    "peak": {
+      "heapBytes": 48964544,
+      "committedBytes": 68943872,
+      "metaBytes": 30694688,
+      "directBytes": 62,
+      "threads": 26,
+      "queue": 0,
+      "entities": 155,
+      "chunks": 81,
+      "pending": 0,
+      "pressure": 0,
+      "online": 50,
+      "samplePeakBytes": 170721280,
+      "menus": 25,
+      "scenePins": 5,
+      "listeners": 3
+    },
+    "delta": {
+      "gcCount": 7,
+      "gcMs": 13,
+      "npcTurns": 47080,
+      "npcFrames": 100,
+      "npcMoves": 0,
+      "npcEvents": 0,
+      "clicks": 386,
+      "opens": 388,
+      "npcClicks": 29,
+      "hotbarUses": 50,
+      "unloaded": 0,
+      "failed": 0,
+      "extErrors": 0,
+      "rescues": 0
+    },
+    "heapLowBytes": 35306936,
+    "meanCpuCores": 0.427,
+    "clientDeltas": {
+      "rx": 14762643,
+      "tx": 323331,
+      "chunks": 0
+    },
+    "memory": {
+      "medianMiB": 161.973,
+      "p95MiB": 163.027,
+      "maxMiB": 163.027,
+      "lastMiB": 161.977,
+      "above": [
+        {
+          "bytes": 398458880,
+          "estimatedSeconds": 0,
+          "longestSeconds": 0
+        },
+        {
+          "bytes": 400000000,
+          "estimatedSeconds": 0,
+          "longestSeconds": 0
+        }
+      ]
+    },
+    "tick": {
+      "count": 160,
+      "tps": 19.969,
+      "meanMs": 1.687,
+      "p99UpperMs": 5.7,
+      "maxMs": 6.179
+    }
+  },
+  "quarter1": {
+    "last": {
+      "online": 50,
+      "boards": 50,
+      "queue": 0,
+      "pending": 0,
+      "menus": 23,
+      "listeners": 3,
+      "entities": 155,
+      "chunks": 49,
+      "sceneParts": 45,
+      "scenePins": 5,
+      "sceneCreated": 105,
+      "threads": 26,
+      "heapBytes": 43410392,
+      "committedBytes": 68943872,
+      "metaBytes": 30694688,
+      "directBytes": 62
+    },
+    "seconds": 15.002,
+    "samples": 15,
+    "longestInterval": 1.011,
+    "peak": {
+      "heapBytes": 51947136,
+      "committedBytes": 68943872,
+      "metaBytes": 30694688,
+      "directBytes": 62,
+      "threads": 26,
+      "queue": 0,
+      "entities": 155,
+      "chunks": 81,
+      "pending": 0,
+      "pressure": 0,
+      "online": 50,
+      "samplePeakBytes": 170721280,
+      "menus": 25,
+      "scenePins": 5,
+      "listeners": 3
+    },
+    "delta": {
+      "gcCount": 12,
+      "gcMs": 21,
+      "npcTurns": 86166,
+      "npcFrames": 175,
+      "npcMoves": 0,
+      "npcEvents": 0,
+      "clicks": 716,
+      "opens": 716,
+      "npcClicks": 52,
+      "hotbarUses": 91,
+      "unloaded": 32,
+      "failed": 0,
+      "extErrors": 0,
+      "rescues": 0
+    },
+    "heapLowBytes": 35099032,
+    "meanCpuCores": 0.403,
+    "clientDeltas": {
+      "rx": 27202776,
+      "tx": 602914,
+      "chunks": 0
+    },
+    "memory": {
+      "medianMiB": 162.102,
+      "p95MiB": 162.129,
+      "maxMiB": 162.129,
+      "lastMiB": 162.121,
+      "above": [
+        {
+          "bytes": 398458880,
+          "estimatedSeconds": 0,
+          "longestSeconds": 0
+        },
+        {
+          "bytes": 400000000,
+          "estimatedSeconds": 0,
+          "longestSeconds": 0
+        }
+      ]
+    },
+    "tick": {
+      "count": 300,
+      "tps": 19.997,
+      "meanMs": 1.737,
+      "p99UpperMs": 5.3,
+      "maxMs": 8.954
+    }
+  },
+  "steady": {
+    "last": {
+      "online": 50,
+      "boards": 50,
+      "queue": 0,
+      "pending": 0,
+      "menus": 23,
+      "listeners": 3,
+      "entities": 155,
+      "chunks": 113,
+      "sceneParts": 45,
+      "scenePins": 5,
+      "sceneCreated": 105,
+      "threads": 26,
+      "heapBytes": 51837280,
+      "committedBytes": 68943872,
+      "metaBytes": 30720976,
+      "directBytes": 120
+    },
+    "seconds": 61.001,
+    "samples": 61,
+    "longestInterval": 1.011,
+    "peak": {
+      "heapBytes": 56744600,
+      "committedBytes": 68943872,
+      "metaBytes": 30720976,
+      "directBytes": 120,
+      "threads": 26,
+      "queue": 0,
+      "entities": 155,
+      "chunks": 210,
+      "pending": 0,
+      "pressure": 0,
+      "online": 50,
+      "samplePeakBytes": 172949504,
+      "menus": 25,
+      "scenePins": 5,
+      "listeners": 3
+    },
+    "delta": {
+      "gcCount": 42,
+      "gcMs": 84,
+      "npcTurns": 243860,
+      "npcFrames": 725,
+      "npcMoves": 0,
+      "npcEvents": 0,
+      "clicks": 1701,
+      "opens": 1705,
+      "npcClicks": 135,
+      "hotbarUses": 204,
+      "unloaded": 129,
+      "failed": 0,
+      "extErrors": 0,
+      "rescues": 0
+    },
+    "heapLowBytes": 34938672,
+    "meanCpuCores": 0.363,
+    "clientDeltas": {
+      "rx": 100984783,
+      "tx": 2127951,
+      "chunks": 3022
+    },
+    "memory": {
+      "medianMiB": 164.043,
+      "p95MiB": 164.938,
+      "maxMiB": 164.938,
+      "lastMiB": 164.938,
+      "above": [
+        {
+          "bytes": 398458880,
+          "estimatedSeconds": 0,
+          "longestSeconds": 0
+        },
+        {
+          "bytes": 400000000,
+          "estimatedSeconds": 0,
+          "longestSeconds": 0
+        }
+      ]
+    },
+    "tick": {
+      "count": 1220,
+      "tps": 20,
+      "meanMs": 1.574,
+      "p99UpperMs": 5.2,
+      "maxMs": 11.558
+    }
+  },
+  "quarter2": {
+    "last": {
+      "online": 50,
+      "boards": 50,
+      "queue": 0,
+      "pending": 0,
+      "menus": 22,
+      "listeners": 3,
+      "entities": 155,
+      "chunks": 105,
+      "sceneParts": 45,
+      "scenePins": 5,
+      "sceneCreated": 105,
+      "threads": 26,
+      "heapBytes": 53465456,
+      "committedBytes": 68943872,
+      "metaBytes": 30717560,
+      "directBytes": 120
+    },
+    "seconds": 15.003,
+    "samples": 15,
+    "longestInterval": 1.009,
+    "peak": {
+      "heapBytes": 53465456,
+      "committedBytes": 68943872,
+      "metaBytes": 30717560,
+      "directBytes": 120,
+      "threads": 26,
+      "queue": 0,
+      "entities": 155,
+      "chunks": 105,
+      "pending": 0,
+      "pressure": 0,
+      "online": 50,
+      "samplePeakBytes": 171683840,
+      "menus": 25,
+      "scenePins": 5,
+      "listeners": 3
+    },
+    "delta": {
+      "gcCount": 10,
+      "gcMs": 18,
+      "npcTurns": 67222,
+      "npcFrames": 175,
+      "npcMoves": 0,
+      "npcEvents": 0,
+      "clicks": 408,
+      "opens": 409,
+      "npcClicks": 29,
+      "hotbarUses": 53,
+      "unloaded": 0,
+      "failed": 0,
+      "extErrors": 0,
+      "rescues": 0
+    },
+    "heapLowBytes": 34938672,
+    "meanCpuCores": 0.433,
+    "clientDeltas": {
+      "rx": 24451842,
+      "tx": 499469,
+      "chunks": 640
+    },
+    "memory": {
+      "medianMiB": 162.895,
+      "p95MiB": 163.91,
+      "maxMiB": 163.91,
+      "lastMiB": 163.91,
+      "above": [
+        {
+          "bytes": 398458880,
+          "estimatedSeconds": 0,
+          "longestSeconds": 0
+        },
+        {
+          "bytes": 400000000,
+          "estimatedSeconds": 0,
+          "longestSeconds": 0
+        }
+      ]
+    },
+    "tick": {
+      "count": 300,
+      "tps": 19.997,
+      "meanMs": 1.561,
+      "p99UpperMs": 5.2,
+      "maxMs": 7.231
+    }
+  },
+  "quarter3": {
+    "last": {
+      "online": 50,
+      "boards": 50,
+      "queue": 0,
+      "pending": 0,
+      "menus": 22,
+      "listeners": 3,
+      "entities": 155,
+      "chunks": 210,
+      "sceneParts": 45,
+      "scenePins": 5,
+      "sceneCreated": 105,
+      "threads": 26,
+      "heapBytes": 42500808,
+      "committedBytes": 68943872,
+      "metaBytes": 30720976,
+      "directBytes": 120
+    },
+    "seconds": 15,
+    "samples": 15,
+    "longestInterval": 1.011,
+    "peak": {
+      "heapBytes": 53504088,
+      "committedBytes": 68943872,
+      "metaBytes": 30720976,
+      "directBytes": 120,
+      "threads": 26,
+      "queue": 0,
+      "entities": 155,
+      "chunks": 210,
+      "pending": 0,
+      "pressure": 0,
+      "online": 50,
+      "samplePeakBytes": 172580864,
+      "menus": 22,
+      "scenePins": 5,
+      "listeners": 3
+    },
+    "delta": {
+      "gcCount": 9,
+      "gcMs": 22,
+      "npcTurns": 16410,
+      "npcFrames": 200,
+      "npcMoves": 0,
+      "npcEvents": 0,
+      "clicks": 4,
+      "opens": 4,
+      "npcClicks": 0,
+      "hotbarUses": 0,
+      "unloaded": 0,
+      "failed": 0,
+      "extErrors": 0,
+      "rescues": 0
+    },
+    "heapLowBytes": 39461328,
+    "meanCpuCores": 0.315,
+    "clientDeltas": {
+      "rx": 22878229,
+      "tx": 489730,
+      "chunks": 1878
+    },
+    "memory": {
+      "medianMiB": 164.531,
+      "p95MiB": 164.59,
+      "maxMiB": 164.59,
+      "lastMiB": 164.59,
+      "above": [
+        {
+          "bytes": 398458880,
+          "estimatedSeconds": 0,
+          "longestSeconds": 0
+        },
+        {
+          "bytes": 400000000,
+          "estimatedSeconds": 0,
+          "longestSeconds": 0
+        }
+      ]
+    },
+    "tick": {
+      "count": 300,
+      "tps": 20,
+      "meanMs": 1.437,
+      "p99UpperMs": 4.5,
+      "maxMs": 11.558
+    }
+  },
+  "quarter4": {
+    "last": {
+      "online": 50,
+      "boards": 50,
+      "queue": 0,
+      "pending": 0,
+      "menus": 23,
+      "listeners": 3,
+      "entities": 155,
+      "chunks": 113,
+      "sceneParts": 45,
+      "scenePins": 5,
+      "sceneCreated": 105,
+      "threads": 26,
+      "heapBytes": 51837280,
+      "committedBytes": 68943872,
+      "metaBytes": 30720976,
+      "directBytes": 120
+    },
+    "seconds": 15.997,
+    "samples": 16,
+    "longestInterval": 1.011,
+    "peak": {
+      "heapBytes": 56744600,
+      "committedBytes": 68943872,
+      "metaBytes": 30720976,
+      "directBytes": 120,
+      "threads": 26,
+      "queue": 0,
+      "entities": 155,
+      "chunks": 209,
+      "pending": 0,
+      "pressure": 0,
+      "online": 50,
+      "samplePeakBytes": 172949504,
+      "menus": 25,
+      "scenePins": 5,
+      "listeners": 3
+    },
+    "delta": {
+      "gcCount": 11,
+      "gcMs": 23,
+      "npcTurns": 74062,
+      "npcFrames": 175,
+      "npcMoves": 0,
+      "npcEvents": 0,
+      "clicks": 573,
+      "opens": 576,
+      "npcClicks": 54,
+      "hotbarUses": 60,
+      "unloaded": 97,
+      "failed": 0,
+      "extErrors": 0,
+      "rescues": 0
+    },
+    "heapLowBytes": 38442680,
+    "meanCpuCores": 0.307,
+    "clientDeltas": {
+      "rx": 26451936,
+      "tx": 535838,
+      "chunks": 504
+    },
+    "memory": {
+      "medianMiB": 164.934,
+      "p95MiB": 164.938,
+      "maxMiB": 164.938,
+      "lastMiB": 164.938,
+      "above": [
+        {
+          "bytes": 398458880,
+          "estimatedSeconds": 0,
+          "longestSeconds": 0
+        },
+        {
+          "bytes": 400000000,
+          "estimatedSeconds": 0,
+          "longestSeconds": 0
+        }
+      ]
+    },
+    "tick": {
+      "count": 320,
+      "tps": 20.004,
+      "meanMs": 1.561,
+      "p99UpperMs": 5.2,
+      "maxMs": 6.847
+    }
+  },
+  "rejoin": {
+    "last": {
+      "online": 50,
+      "boards": 50,
+      "queue": 0,
+      "pending": 0,
+      "menus": 24,
+      "listeners": 3,
+      "entities": 155,
+      "chunks": 50,
+      "sceneParts": 45,
+      "scenePins": 5,
+      "sceneCreated": 105,
+      "threads": 26,
+      "heapBytes": 52807488,
+      "committedBytes": 68943872,
+      "metaBytes": 30795320,
+      "directBytes": 140
+    },
+    "seconds": 4.006,
+    "samples": 4,
+    "longestInterval": 1.005,
+    "peak": {
+      "heapBytes": 52807488,
+      "committedBytes": 68943872,
+      "metaBytes": 30795320,
+      "directBytes": 140,
+      "threads": 26,
+      "queue": 0,
+      "entities": 155,
+      "chunks": 50,
+      "pending": 0,
+      "pressure": 0,
+      "online": 50,
+      "samplePeakBytes": 173506560,
+      "menus": 25,
+      "scenePins": 5,
+      "listeners": 3
+    },
+    "delta": {
+      "gcCount": 3,
+      "gcMs": 6,
+      "npcTurns": 18994,
+      "npcFrames": 50,
+      "npcMoves": 0,
+      "npcEvents": 0,
+      "clicks": 168,
+      "opens": 170,
+      "npcClicks": 16,
+      "hotbarUses": 18,
+      "unloaded": 31,
+      "failed": 0,
+      "extErrors": 0,
+      "rescues": 0
+    },
+    "heapLowBytes": 39136488,
+    "meanCpuCores": 0.371,
+    "clientDeltas": {
+      "rx": 6600193,
+      "tx": 134000,
+      "chunks": 48
+    },
+    "memory": {
+      "medianMiB": 165.492,
+      "p95MiB": 165.492,
+      "maxMiB": 165.492,
+      "lastMiB": 165.469,
+      "above": [
+        {
+          "bytes": 398458880,
+          "estimatedSeconds": 0,
+          "longestSeconds": 0
+        },
+        {
+          "bytes": 400000000,
+          "estimatedSeconds": 0,
+          "longestSeconds": 0
+        }
+      ]
+    },
+    "tick": {
+      "count": 80,
+      "tps": 19.969,
+      "meanMs": 1.659,
+      "p99UpperMs": 5.2,
+      "maxMs": 5.117
+    }
+  },
+  "cooldown": {
+    "last": {
+      "online": 0,
+      "boards": 0,
+      "queue": 0,
+      "pending": 0,
+      "menus": 0,
+      "listeners": 3,
+      "entities": 105,
+      "chunks": 9,
+      "sceneParts": 45,
+      "scenePins": 5,
+      "sceneCreated": 105,
+      "threads": 26,
+      "heapBytes": 38833312,
+      "committedBytes": 68943872,
+      "metaBytes": 30795640,
+      "directBytes": 139
+    },
+    "seconds": 18.009,
+    "samples": 18,
+    "longestInterval": 1.013,
+    "peak": {
+      "heapBytes": 56949568,
+      "committedBytes": 68943872,
+      "metaBytes": 30795640,
+      "directBytes": 140,
+      "threads": 26,
+      "queue": 0,
+      "entities": 105,
+      "chunks": 50,
+      "pending": 0,
+      "pressure": 0,
+      "online": 0,
+      "samplePeakBytes": 173887488,
+      "menus": 0,
+      "scenePins": 5,
+      "listeners": 3
+    },
+    "delta": {
+      "gcCount": 2,
+      "gcMs": 3,
+      "npcTurns": 0,
+      "npcFrames": 0,
+      "npcMoves": 0,
+      "npcEvents": 0,
+      "clicks": 0,
+      "opens": 0,
+      "npcClicks": 0,
+      "hotbarUses": 0,
+      "unloaded": 41,
+      "failed": 0,
+      "extErrors": 0,
+      "rescues": 0
+    },
+    "heapLowBytes": 38624920,
+    "meanCpuCores": 0.142,
+    "clientDeltas": {
+      "rx": 0,
+      "tx": 0,
+      "chunks": 0
+    },
+    "memory": {
+      "medianMiB": 165.781,
+      "p95MiB": 165.832,
+      "maxMiB": 165.832,
+      "lastMiB": 165.816,
+      "above": [
+        {
+          "bytes": 398458880,
+          "estimatedSeconds": 0,
+          "longestSeconds": 0
+        },
+        {
+          "bytes": 400000000,
+          "estimatedSeconds": 0,
+          "longestSeconds": 0
+        }
+      ]
+    },
+    "tick": {
+      "count": 361,
+      "tps": 20.046,
+      "meanMs": 0.572,
+      "p99UpperMs": 4.3,
+      "maxMs": 40.665
+    }
+  }
+}

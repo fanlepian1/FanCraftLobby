@@ -27,6 +27,7 @@ public interface FCLExtension extends AutoCloseable {
         void preference(Player player,String key,boolean value);
         boolean visible(Player viewer,Player subject);
         Player online(String name);
+        default boolean openMenu(Player player,String menu) { return false; }
     }
     interface Registration extends AutoCloseable {
         @Override void close();
@@ -41,6 +42,11 @@ public interface FCLExtension extends AutoCloseable {
     default void block(Player p,BlockVec pos) {}
     default void target(Player p,Player other) {}
     default Object placeholder(Player p,String key) { return null; }
+    /** 在配置的候选图标中选出可见条目，返回从 0 开始的下标。 */
+    default Set<Integer> menuEntries(Player player,String menu,int candidates) { return Set.of(); }
+    /** 仅选择已校验的物品模板。返回越界下标时使用首帧。 */
+    default int itemFrame(Player player,String item,int frames) { return 0; }
+    default void menuEvent(Player player,String menu,String event,int page) {}
     default void tick() {}
     default void reload() {}
     default String diagnostics() { return ""; }

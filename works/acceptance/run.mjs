@@ -33,6 +33,9 @@ console.log(cwd);
 const begin=performance.now();
 stage(env,o.map??o.fixture,o.spawn?.split(',').map(Number));
 if(o.dynamic){
+  const menu='modules/menu/config.yml';
+  write(menu,read(menu).replace(/    rows: 6/g,
+    '    rows: 6\n    fill: {item: fcl:item/home, frames: [fcl:item/visibility], refresh: 1s}'));
   const file='staging/test/modules/npc/config.yml';
   write(file,read(file).replace(/    type: mannequin/g,
     '    type: mannequin\n    range: 16\n    look: viewer\n    glow: gold\n    equipment: {main-hand: compass}\n    poses: [wave, stand, sneak, stand]')
@@ -48,13 +51,13 @@ write('configs/network.yml','config-version: 1\nport: '+port+'\n');
 write('configs/performance.yml',read('configs/performance.yml').replace('chunk-view-distance: 3','chunk-view-distance: '+view));
 const world=cli('--world-apply','test');
 assert.match(world,/WORLD OK .*npc=25 holograms=20 menus=5/);
-const meta={dynamic:!!o.dynamic,version:'0.9.0',jarSHA256:sha(jar),clientSHA256:sha(client),
+const meta={dynamic:!!o.dynamic,version:'0.10.0',jarSHA256:sha(jar),clientSHA256:sha(client),
   start:new Date().toISOString(),platform:process.platform,kernel:os.release(),cpu:os.cpus()[0]?.model,
   availableProcessors:os.availableParallelism(),totalMemory:os.totalmem(),gc,view,seconds,warmup,flags,
   java:execFileSync(java,['--version'],{encoding:'utf8'}).split(/\r?\n/)[0],auth:'local loopback',protocol:'1.21.11',
   map:o.map?'external copy':'replacement fixture',scene:world.trim().split(' source=').pop(),
   preflightMs:Math.round(performance.now()-begin),extensions:o.bare?[]:['GSit','IP2Region'],xdb,
-  workload:'15 mannequin + 10 villager, 20x4 holograms, 5x54 menus, 5 hotbar, 10 scoreboard lines and dynamic Tab'};
+  guiAnimation:!!o.dynamic, workload:'15 mannequin + 10 villager, 20x4 holograms, 5x54 menus, 5 hotbar, 10 scoreboard lines and dynamic Tab'};
 if(process.platform==='linux') meta.os=readFileSync('/etc/os-release','utf8').match(/^PRETTY_NAME=(.+)$/m)?.[1];
 function save(){write('run.json',JSON.stringify(meta,null,2)+'\n')}
 save();

@@ -92,4 +92,58 @@ class HubContentTest {
         assertEquals("decor",filtered.getString("front_text"));
         assertEquals("private",source.getString("Items"));
     }
+
+    @Test void templatesComponentsAndProfileConditionsSurviveRecompile() throws IOException {
+        change("menu","menus:", """
+                templates:
+                  framed: {rows: 3, fill: border}
+                components:
+                  border:
+                    item: fcl:item/home
+                    states:
+                      - {condition: {type: permission, permission: fcl.test}, item: fcl:item/back}
+                menus:""");
+        change("menu","rows: 3\n    timeout","extends: framed\n    timeout");
+        change("hotbar","selected: 1","""
+                selected: 1
+                profiles:
+                  - condition: {type: permission, permission: fcl.test}
+                    slots: {"offhand": {item: fcl:item/back, frames: [fcl:item/home], refresh: 500ms}}""");
+        var plan=Gameplay.read(root).hub();
+        var slots=plan.menus().get(plan.main()).slots();
+        assertEquals(27,slots.size());
+        assertEquals("fcl:item/back",slots.get(0).states().getFirst().item());
+        assertEquals("fcl:item/servers",slots.get(11).item());
+        assertEquals(2,plan.profiles().getFirst().slots().get(45).frames().size());
+        assertEquals(plan.menus(),Gameplay.read(root).hub().menus());
+    }
+
+    @Test void rejectsBrokenMenuResourcesBeforePublication() throws IOException {
+        Path file=root.resolve("modules/menu/config.yml");
+        String original=Files.readString(file);
+        for (String bad:List.of("extends: missing","fill: missing","fill: {item: fcl:item/back, refresh: 1ms}",
+                "pages: {slots: [11], entries: [{item: fcl:item/home}]}",
+                "fill: {item: fcl:item/home, states: [{item: fcl:item/back}]}",
+                "on-open: fcl:action/missing","condition: fcl:condition/missing")) {
+            Files.writeString(file,original.replace("rows: 3","rows: 3\n    "+bad));
+            assertThrows(IllegalArgumentException.class,()->Gameplay.read(root),bad);
+        }
+        Files.writeString(file,original.replace("menus:","templates: {a: {extends: b}, b: {extends: a}}\nmenus:"));
+        assertThrows(IllegalArgumentException.class,()->Gameplay.read(root));
+    }
+
+    @Test void validatesItemComponents() throws IOException {
+        Path file=root.resolve("modules/shared/examples.yml");
+        String header="config-version: 1\nitems:\n  fcl:item/test:\n    material: player_head\n    ";
+        for (String bad:List.of("head: {name: Alex, uuid: bad}","head: {textures: not_base64}",
+                "dye: invalid","enchantments: {unbreaking: 0}","enchantments: {unknown: 1}","on-held: unknown")) {
+            Files.writeString(file,header+bad);
+            assertThrows(IllegalArgumentException.class,()->Gameplay.read(root),bad);
+        }
+        Files.writeString(file,header+"head: {name: Alex}\n    enchantments: {unbreaking: 2}\n    dye: \"#12ab34\"");
+        var style=Gameplay.read(root).program().items().get("fcl:item/test").style();
+        assertEquals(0x12ab34,style.dye());
+        assertEquals("Alex",style.owner());
+        assertEquals(2,style.enchantments().get("unbreaking"));
+    }
 }

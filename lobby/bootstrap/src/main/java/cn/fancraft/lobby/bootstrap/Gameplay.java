@@ -20,6 +20,13 @@ import net.minestom.server.network.packet.client.play.ClientClickWindowPacket;
 import net.minestom.server.inventory.AbstractInventory;
 import net.minestom.server.inventory.TransactionOption;
 import net.minestom.server.item.*;
+import net.minestom.server.component.DataComponents;
+import net.minestom.server.item.enchant.Enchantment;
+import net.minestom.server.registry.RegistryKey;
+import net.minestom.server.item.component.EnchantmentList;
+import net.minestom.server.item.component.TooltipDisplay;
+import net.minestom.server.network.player.ResolvableProfile;
+import net.minestom.server.network.player.GameProfile;
 import net.minestom.server.sound.SoundEvent;
 import net.minestom.server.tag.Tag;
 import net.minestom.server.timer.TaskSchedule;
@@ -67,6 +74,8 @@ final class Gameplay implements AutoCloseable {
         Program program=PlanLoader.read(root,REGISTRY);
         if (!program.groups().containsKey(JOIN)) throw new IllegalArgumentException("缺少 "+JOIN);
         var hub=HubPlan.read(root,program);
+        for (var item:program.items().values()) for (String key:item.style().enchantments().keySet())
+            if (!ENCHANTS.contains(key)) throw new IllegalArgumentException(item.id()+" 未知附魔 "+key);
         hub.npcs().values().forEach(NpcActor::validate);
         return new Content(program,hub,FeaturePlan.read(root,program));
     }
@@ -120,7 +129,10 @@ final class Gameplay implements AutoCloseable {
     }
     synchronized boolean restartRequired(Content next) { return hub.restartRequired(next.hub()); }
     int commandCooldown() { return config.commandCooldown(); }
-    synchronized void pulse() { if (!closed) scene.pulse(this); }
+    synchronized void pulse() { if (!closed) {
+            scene.pulse(this);
+            for (var user:users.values()) user.panel.pulse();
+        } }
     synchronized void labels() { if (!closed && labelSeconds++%(1<<pressure.level())==0) scene.tick(); }
     synchronized void replace(Settings settings,Content next,Set<String> changed,boolean refreshExtensions) {
         if (closed) throw new IllegalStateException("大厅已关闭");
@@ -202,6 +214,7 @@ final class Gameplay implements AutoCloseable {
     synchronized boolean use(Player player,PlayerHand hand) {
         var user=current(player);
         if (user==null) return false;
+        if (user.panel.bookActive()) return true;
         String group=user.boundItem(hand,true);
         return group!=null && user.router.route(new Input(player.getAliveTicks(),"item:"+group,hand==PlayerHand.OFF))!=Result.PASS;
     }
@@ -242,6 +255,19 @@ final class Gameplay implements AutoCloseable {
         if (action==null || !actor.roll(user,"click",now)) return;
         if (user.router.route(new Input(player.getAliveTicks(),"npc:"+action,hand==PlayerHand.OFF))==Result.HANDLED) {
             npcClicks++;
+        }
+    }
+    synchronized void input(Player player,Object packet) {
+        var user=current(player);
+        if (user!=null) user.panel.input(packet);
+    }
+    synchronized void held(Player player,int slot) {
+        var user=current(player);
+        if (user!=null && !user.panel.isOpen()) {
+            String id=user.panel.bound(slot);
+            if (id==null || !id.equals(player.getInventory().getItemStack(slot).getTag(ID))) return;
+            var item=program.items().get(id);
+            if (item.style().held()!=null && user.panel.ready(item)) user.start(item.style().held());
         }
     }
     synchronized void click(Player player,ClientClickWindowPacket packet) {
@@ -338,7 +364,7 @@ final class Gameplay implements AutoCloseable {
             view.clearBoard();
             extensions.each(ext -> ext.leave(player));
             community.leave(player);
-            panel.close();
+            panel.dispose();
             clearBar();
             engine.close();
             alarms.clear();
@@ -358,7 +384,7 @@ final class Gameplay implements AutoCloseable {
             Object saved=values.get(Variables.Key.parse("player.hub_visibility"),now());
             visibility=saved instanceof String mode && Set.of("all","hidden","admins").contains(mode)?mode:hub.visibility();
             refreshVisibility();
-            panel=new PlayerPanel(player,engine,hub,this::allowed);
+            panel=new PlayerPanel(player,engine,hub,this,extensions);
             view=displays.new View(player,engine::render,this::visible,!Boolean.FALSE.equals(preference("sidebar")));
             router.register(Priority.SECURITY,input -> {
                 if (!active()) return Result.DENY;
@@ -367,7 +393,9 @@ final class Gameplay implements AutoCloseable {
             });
             router.register(Priority.GUI,input -> {
                 if (!input.target().startsWith("gui:")) return Result.PASS;
-                start(input.target().substring(4),true);
+                String action=input.target().substring(4);
+                if (action.startsWith("@")) panel.navigate(action);
+                else start(action,true);
                 return Result.HANDLED;
             });
             router.register(Priority.NPC,input -> {
@@ -377,6 +405,9 @@ final class Gameplay implements AutoCloseable {
             });
             router.register(Priority.HOTBAR,input -> {
                 String group=input.target().substring(5);
+                var stack=player.getItemInHand(input.offhand()?PlayerHand.OFF:PlayerHand.MAIN);
+                var item=program.items().get(stack.getTag(ID));
+                if (item==null || !panel.ready(item)) return Result.DENY;
                 hotbarUses++;
                 start(group);
                 return Result.HANDLED;
@@ -387,8 +418,8 @@ final class Gameplay implements AutoCloseable {
             var stack=player.getItemInHand(hand);
             String id=stack.getTag(ID);
             if (id==null) return null;
-            String bound=hub.hotbar().get(hand==PlayerHand.OFF?45:(int)player.getHeldSlot());
-            if (bound!=null && !bound.equals(id)) return null;
+            int slot=hand==PlayerHand.OFF?45:(int)player.getHeldSlot();
+            if (panel.bookActive() || panel.managed(slot) && !id.equals(panel.bound(slot))) return null;
             var item=program.items().get(id);
             if (item==null || stack.material()!=Material.fromKey(item.material())) return null;
             return item.action(right,player.isSneaking());
@@ -469,6 +500,7 @@ final class Gameplay implements AutoCloseable {
                 case "player_name" -> profile.name();
                 case "last_server" -> profile.lastServer();
                 case "argument" -> argument;
+                case "menu_page","menu_pages","menu_search" -> panel==null?null:panel.read(key);
                 case "player_country","player_province","player_city","player_isp" -> extensions.placeholder(player,key);
                 case "visibility" -> switch (visibility) {
                     case "all" -> "全部";
@@ -586,12 +618,33 @@ final class Gameplay implements AutoCloseable {
         }
     }
 
+    private static final Set<String> ENCHANTS=Arrays.stream(Enchantment.class.getFields())
+            .filter(field->field.getType()==RegistryKey.class).map(field->field.getName().toLowerCase(Locale.ROOT))
+            .collect(java.util.stream.Collectors.toUnmodifiableSet());
+
     static ItemStack stack(Program.RenderedItem item) {
         var stack=ItemStack.of(Objects.requireNonNull(Material.fromKey(item.material())),item.count()).withTag(ID,item.id());
         if (item.name()!=null) stack=stack.withCustomName(item.name());
         if (item.model()!=null) stack=stack.withItemModel(item.model());
         if (item.modelData()!=null)
             stack=stack.withCustomModelData(List.of(item.modelData().floatValue()),List.of(),List.of(),List.of());
+        var style=item.style();
+        if (style.unbreakable()) stack=stack.with(DataComponents.UNBREAKABLE);
+        if (style.hideTooltip() || style.hideAttributes())
+            stack=stack.with(DataComponents.TOOLTIP_DISPLAY,new TooltipDisplay(style.hideTooltip(),
+                    style.hideAttributes()?Set.of(DataComponents.ATTRIBUTE_MODIFIERS):Set.of()));
+        if (style.dye()!=null) stack=stack.with(DataComponents.DYED_COLOR,net.kyori.adventure.text.format.TextColor.color(style.dye()));
+        if (!style.enchantments().isEmpty()) {
+            var keys=new HashMap<RegistryKey<Enchantment>,Integer>();
+            style.enchantments().forEach((id,n)->keys.put(RegistryKey.unsafeOf("minecraft:"+id),n));
+            stack=stack.with(DataComponents.ENCHANTMENTS,new EnchantmentList(keys));
+        }
+        if (style.owner()!=null || style.uuid()!=null || style.textures()!=null) {
+            var props=style.textures()==null?List.<GameProfile.Property>of():
+                    List.of(new GameProfile.Property("textures",style.textures()));
+            stack=stack.with(DataComponents.PROFILE,new ResolvableProfile(
+                    new ResolvableProfile.Partial(style.owner(),style.uuid(),props)));
+        }
         return stack.withLore(item.lore()).withGlowing(item.glow());
     }
 }

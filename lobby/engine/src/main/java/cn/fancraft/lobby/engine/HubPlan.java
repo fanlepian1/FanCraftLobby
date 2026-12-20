@@ -9,7 +9,7 @@ import org.yaml.snakeyaml.constructor.SafeConstructor;
 
 /** 大厅资源的不可变快照。世界、场景和保护规则重启生效，菜单与快捷栏可整体替换。 */
 public record HubPlan(World world,Protection protection,Map<String,Npc> npcs,Map<String,Label> labels,
-                      Map<String,Menu> menus,String main,Map<Integer,String> hotbar,int selected,
+                      Map<String,Menu> menus,String main,Map<Integer,Icon> hotbar,List<Bar> profiles,int selected,
                       String visibility) {
     public static final List<String> FILES=List.of("world","protection","npc","hologram","menu","hotbar","visibility");
     public record Point(double x,double y,double z,float yaw,float pitch) {}
@@ -23,8 +23,18 @@ public record HubPlan(World world,Protection protection,Map<String,Npc> npcs,Map
     public record Skin(String name,UUID uuid,String textures,String signature,String png,String cape,boolean slim) {}
     public record Npc(String type,Point pos,String name,Skin skin,double distance,long cooldown,Map<String,String> actions,NpcStyle style) {}
     public record Label(Point pos,List<String> lines) {}
-    public record Icon(String item,Map<String,String> actions) {}
-    public record Menu(String type,int size,Template title,String permission,Map<Integer,Icon> slots,int timeout) {}
+    public record Guard(Object source,Program.Rule rule) {
+        @Override public boolean equals(Object other) { return other instanceof Guard g && source.equals(g.source); }
+        @Override public int hashCode() { return source.hashCode(); }
+    }
+    public record Bar(Guard condition,Map<Integer,Icon> slots) {}
+    public record Binding(String action,Guard guard,long cooldown) {}
+    public record Icon(String item,Map<String,Binding> actions,Guard guard,List<Icon> states,
+                       List<String> frames,long interval,String keywords,String provider) {}
+    public record Pages(List<Integer> slots,List<Icon> entries,Icon empty,boolean remember,String provider) {}
+    public record Form(String submit,int limit,String format,String fallback,String search) {}
+    public record Menu(String type,int size,Template title,String permission,Map<Integer,Icon> slots,int timeout,
+                       Guard guard,Map<String,Binding> events,Pages pages,Form form) {}
 
     public boolean restartRequired(HubPlan next) {
         return !world.equals(next.world) || !protection.equals(next.protection) || !visibility.equals(next.visibility);
@@ -167,33 +177,45 @@ public record HubPlan(World world,Protection protection,Map<String,Npc> npcs,Map
             f.done();
         });
         var menu=sections.get("menu");
+        var compiler=new MenuCompiler(menu,program);
         var menus=new HashMap<String,Menu>();
-        entries(menu,"menus","menu",128).forEach((id,raw) -> menus.put(id,menu(id,raw,program)));
+        entries(menu,"menus","menu",128).forEach((id,raw) -> menus.put(id,menu(id,compiler.resolve(raw,id),compiler)));
+        for (var m:menus.values()) if (m.form()!=null) {
+            var form=m.form();
+            if (form.search()!=null && (!menus.containsKey(form.search()) || menus.get(form.search()).pages()==null))
+                throw menu.bad("搜索目标必须是分页菜单");
+            if (form.fallback()!=null && (!menus.containsKey(form.fallback()) || menus.get(form.fallback()).form()!=null))
+                throw menu.bad("备用菜单必须为常规容器");
+        }
         String main=menu.string("main");
         if (!menus.containsKey(main)) throw menu.bad("主菜单缺失 "+main);
         for (String target:program.menuTargets()) if (!menus.containsKey(target)) throw menu.bad("未知菜单 "+target);
         var hot=sections.get("hotbar");
         int selected=number(hot,"selected",1,9)-1;
-        var bar=new HashMap<Integer,String>();
-        for (var entry:new Fields(hot.take("slots"),"hotbar").all().entrySet()) {
-            String slot=entry.getKey();
-            if (!slot.matches("[1-9]|offhand")) throw hot.bad("槽位使用带引号的 1～9 或 offhand");
-            if (!(entry.getValue() instanceof String id) || !program.items().containsKey(id)) throw hot.bad("未知快捷栏物品 "+slot);
-            bar.put(slot.equals("offhand")?45:Integer.parseInt(slot)-1,id);
+        var bar=compiler.bar(hot);
+        var profiles=new ArrayList<Bar>();
+        if (hot.has("profiles")) for (Object raw:hot.list("profiles")) {
+            var profile=new Fields(raw,"hotbar/profile");
+            var guard=compiler.guard(profile);
+            if (guard==null || profiles.size()>=16) throw profile.bad("最多 16 个方案，须指定 condition");
+            profiles.add(new Bar(guard,compiler.bar(profile)));
+            profile.done();
         }
         String visibility=sections.get("visibility").string("default");
         if (!Set.of("all","hidden","admins").contains(visibility)) throw new IllegalArgumentException("无效显隐模式");
         sections.values().forEach(Fields::done);
         return new HubPlan(world,protection,Map.copyOf(npcs),Map.copyOf(labels),Map.copyOf(menus),
-                main,Map.copyOf(bar),selected,visibility);
+                main,bar,List.copyOf(profiles),selected,visibility);
     }
 
-    static Menu menu(String id,Object raw,Program program) {
+    private static Menu menu(String id,Object raw,MenuCompiler compiler) {
         var f=new Fields(raw,id);
         String type=f.or("type","chest");
         int size=switch (type) {
             case "chest" -> number(f,"rows",1,6)*9;
             case "hopper" -> 5;
+            case "anvil" -> 3;
+            case "sign","book","dialog" -> 0;
             case "dispenser" -> 9;
             default -> throw f.bad("未知菜单类型");
         };
@@ -201,6 +223,9 @@ public record HubPlan(World world,Protection protection,Map<String,Npc> npcs,Map
         Template title=new Template(f.string("title"));
         String permission=f.has("permission")?f.node():null;
         int timeout=f.has("timeout-seconds")?number(f,"timeout-seconds",5,600):60;
+        var form=compiler.form(f,type);
+        if (form!=null && (f.has("layout") || f.has("slots") || f.has("fill") || f.has("pages")))
+            throw f.bad("输入菜单不接受容器布局");
         var slots=new HashMap<Integer,Icon>();
         if (f.has("layout")) {
             var layout=f.list("layout");
@@ -208,7 +233,7 @@ public record HubPlan(World world,Protection protection,Map<String,Npc> npcs,Map
             var icons=new HashMap<String,Icon>();
             new Fields(f.take("icons"),id+"/icons").all().forEach((key,value) -> {
                 if (key.length()!=1 || key.isBlank()) throw f.bad("图标符号需为单个字符");
-                icons.put(key,icon(value,id,program));
+                icons.put(key,compiler.icon(value,id));
             });
             int index=0;
             for (Object row:layout) {
@@ -231,18 +256,17 @@ public record HubPlan(World world,Protection protection,Map<String,Npc> npcs,Map
                 if (col>=width) throw f.bad("列号越界 "+key);
                 index=(key.charAt(0)-'1')*width+col;
             } else throw f.bad("无效槽位 "+key);
-            if (index>=size || slots.putIfAbsent(index,icon(value,id,program))!=null)
+            if (index>=size || slots.putIfAbsent(index,compiler.icon(value,id))!=null)
                 throw f.bad("槽位越界或重复 "+key);
         });
+        var pages=compiler.pages(f,size,slots);
+        if (f.has("fill")) {
+            var fill=compiler.icon(f.take("fill"),id);
+            for (int i=0;i<size;i++) if (pages==null || !pages.slots().contains(i)) slots.putIfAbsent(i,fill);
+        }
+        var result=new Menu(type,size,title,permission,Map.copyOf(slots),timeout,compiler.guard(f),
+                compiler.events(f),pages,form);
         f.done();
-        return new Menu(type,size,title,permission,Map.copyOf(slots),timeout);
-    }
-    private static Icon icon(Object raw,String id,Program program) {
-        var f=new Fields(raw,id+"/icon");
-        String item=f.string("item");
-        if (!program.items().containsKey(item)) throw f.bad("物品不存在 "+item);
-        var icon=new Icon(item,bindings(f,program));
-        f.done();
-        return icon;
+        return result;
     }
 }

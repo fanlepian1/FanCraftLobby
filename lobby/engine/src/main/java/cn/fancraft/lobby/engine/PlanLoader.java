@@ -110,7 +110,7 @@ public final class PlanLoader {
         });
         var heights=new HashMap<String,Integer>();
         for (var id:actions.keySet()) height(id,new LinkedHashSet<>(),heights);
-        return new Program(groups,items,zone,menuTargets);
+        return new Program(groups,items,zone,menuTargets,rules);
     }
 
     private int height(String id,Set<String> path,Map<String,Integer> cache) {
@@ -164,7 +164,8 @@ public final class PlanLoader {
             if (!(f.take("model-data") instanceof Integer n) || n<0 || n>16_777_216) throw f.bad("无效模型数据");
             data=n;
         }
-        var item=new Item(id,material,max,amount,name,lore,f.flag("glow"),model,data,use,left,shiftLeft,shiftRight);
+        var item=new Item(id,material,max,amount,name,lore,f.flag("glow"),model,data,use,left,shiftLeft,shiftRight,
+                ItemStyle.parse(f,material,f.has("on-held")?reference(f.string("on-held"),actions):null));
         f.done();
         return item;
     }

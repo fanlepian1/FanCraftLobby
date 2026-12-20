@@ -4,7 +4,7 @@ import {resolve,join} from 'node:path';
 import {createServer} from 'node:net';
 import {setTimeout as sleep} from 'node:timers/promises';
 import assert from 'node:assert/strict';
-const release=process.argv.includes('--v09')?'0.9.0':process.argv.includes('--v08')?'0.8.0':'0.7.0';
+const release=process.argv.includes('--v10')?'0.10.0':process.argv.includes('--v09')?'0.9.0':process.argv.includes('--v08')?'0.8.0':'0.7.0';
 const dist=resolve('build/distributions'),jar=dist+'/FanCraftLobby-'+release+'.jar';
 mkdirSync('cache/governance',{recursive:true});
 const cwd=mkdtempSync(resolve('cache/governance/check-'));
@@ -113,7 +113,7 @@ try{
     const line=await stats();
     assert.match(line,new RegExp('sceneParts=3 sceneCreated='+(6+i)+' scenePins='+(i%2?1:2)+' '));
     assert.match(line,/ routes=2 /);
-    if(release==='0.9.0') assert.match(line,/ npcTurns=0 npcEvents=0 npcMoves=0 npcFrames=0 /);
+    if(['0.9.0','0.10.0'].includes(release)) assert.match(line,/ npcTurns=0 npcEvents=0 npcMoves=0 npcFrames=0 /);
     assert.match(line,/menus=1 .*listeners=3 entities=6 /);
   }
   write(npc,good);

@@ -103,6 +103,18 @@ public final class Load {
                         type==PlayerListHeaderAndFooterPacket.class || type==SetPassengersPacket.class ||
                         type==SystemChatPacket.class || type==TimeUpdatePacket.class || type==ChangeGameStatePacket.class))
                     System.out.println("PACKET "+type.getSimpleName());
+                if(features && index==0) {
+                    if(type==OpenSignEditorPacket.class) {
+                        signPosition=data.readLong();
+                        System.out.println("FORM sign");
+                    } else if(type==SetPlayerInventorySlotPacket.class) System.out.println("FORM slot "+varInt(data));
+                    else if(type.getSimpleName().equals("ShowDialogPacket") || type==SystemChatPacket.class) {
+                        String payload=new String(data.readAllBytes(),java.nio.charset.StandardCharsets.ISO_8859_1);
+                        var match=java.util.regex.Pattern.compile("fcl:form/[a-f0-9-]{36}").matcher(payload);
+                        if(match.find()) { formKey=match.group(); System.out.println("FORM dialog"); }
+                        if(payload.contains("SUBMIT_")) System.out.println("ANSWER "+payload.substring(payload.indexOf("SUBMIT_")).replaceAll("[^a-zA-Z0-9_]",""));
+                    }
+                }
                 receive(type,data);
             }
         } catch (Exception ex) {
@@ -114,6 +126,8 @@ public final class Load {
         }
     }
 
+    private volatile String formKey;
+    private volatile long signPosition;
     private void receive(Class<?> type,DataInputStream data) throws IOException {
         if(type==SetCompressionPacket.class) threshold=varInt(data);
         else if(type==LoginSuccessPacket.class) {
@@ -238,6 +252,21 @@ public final class Load {
         window=0;
     }
     private void hubInput(String line) throws IOException,InterruptedException {
+        if (line.startsWith("gui ")) {
+            var a=line.split(" ");
+            switch (a[1]) {
+                case "name" -> send(new ClientNameItemPacket(a[2]));
+                case "dialog" -> send(new net.minestom.server.network.packet.client.common.ClientCustomClickActionPacket(
+                        net.kyori.adventure.key.Key.key(formKey),net.kyori.adventure.nbt.CompoundBinaryTag.builder().putString("answer",a[2]).build()));
+                case "sign" -> send(new ClientUpdateSignPacket(new Pos(signPosition>>38,signPosition<<52>>52,signPosition<<26>>38),
+                        true,List.of(a[2],"","","")));
+                case "book" -> send(new ClientEditBookPacket(0,List.of(a[2]),null));
+                case "close" -> closeWindow();
+                default -> send(new ClientClickWindowPacket(window,a.length>4?Integer.parseInt(a[4]):revision,
+                        Short.parseShort(a[2]),Byte.parseByte(a[3]),ClientClickWindowPacket.ClickType.valueOf(a[1]),Map.of(),ItemStack.Hash.AIR));
+            }
+            return;
+        }
         switch(line) {
             case "pause" -> { manual=true; Thread.sleep(200); }
             case "visible" -> System.out.println("VISIBLE "+visible.size());

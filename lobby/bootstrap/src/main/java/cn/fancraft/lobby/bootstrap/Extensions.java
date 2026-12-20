@@ -72,6 +72,27 @@ final class Extensions implements AutoCloseable {
                 m.call("task",job.action);
         }
     }
+    int itemFrame(String provider,Player player,String item,int size) {
+        var module=modules.get(provider);
+        int[] result={0};
+        if (module!=null) module.call("itemFrame",()->{
+            int frame=module.extension.itemFrame(player,item,size);
+            if (frame<0 || frame>=size) throw new IllegalArgumentException("物品帧越界");
+            result[0]=frame;
+        });
+        return result[0];
+    }
+    Set<Integer> entries(String provider,Player player,String menu,int size) {
+        var result=new HashSet<Integer>();
+        var module=modules.get(provider);
+        if (module!=null) module.call("menuEntries",()->{
+            var selected=module.extension.menuEntries(player,menu,size);
+            if (selected.size()>size || selected.stream().anyMatch(i->i<0 || i>=size))
+                throw new IllegalArgumentException("菜单下标越界");
+            result.addAll(selected);
+        });
+        return result;
+    }
     Object placeholder(Player p,String key) {
         for (var m:List.copyOf(modules.values())) {
             if (!key.startsWith("ext_"+m.namespace+"_") && !(m.name().equals("FCL-IP2Region") && key.startsWith("player_"))) continue;
@@ -251,6 +272,12 @@ final class Extensions implements AutoCloseable {
         @Override public void preference(Player p,String key,boolean value) {
             var user=host.current(p);
             if (!closed && user!=null) user.preference(preferenceKey(key),value);
+        }
+        @Override public boolean openMenu(Player player,String menu) {
+            synchronized (host) {
+                var user=host.current(player);
+                return !closed && user!=null && user.open(menu);
+            }
         }
         @Override public Player online(String name) { return closed?null:host.online(name); }
         @Override public boolean visible(Player p,Player other) {
