@@ -91,6 +91,22 @@ final class Gateway extends WebSocketServer {
         Peer p=peers.get(key);
         return current(p) && p.received>0 && p.generation.equals(generation) && fresh(p.seen,System.currentTimeMillis(),TTL);
     }
+    synchronized void chat(Relay relay) {
+        long now=System.currentTimeMillis();
+        for (var peer:List.copyOf(peers.values())) {
+            String id=peer.node.config.id();
+            if (peer.node.role.equals("lobby") && config.chatServers().contains(id) && valid(id,peer.generation)) {
+                var server=proxy.getServer(id).orElse(null);
+                if (server==null) continue;
+                var viewers=new HashSet<UUID>();
+                for (var p:server.getPlayersConnected()) if (p.hasPermission("fcl.chat.global")) viewers.add(p.getUniqueId());
+                if (viewers.isEmpty()) continue;
+                var filtered=new Relay(relay.sender(),relay.name(),relay.server(),relay.text(),viewers);
+                try { peer.socket.send(encode(new Update(++peer.sent,now,null,null,filtered))); }
+                catch (RuntimeException error) { peer.socket.close(1011); }
+            }
+        }
+    }
     synchronized void result(String key,Result result) {
         Peer p=peers.get(key);
         if (receipts.size()>=128) receipts.removeFirst();

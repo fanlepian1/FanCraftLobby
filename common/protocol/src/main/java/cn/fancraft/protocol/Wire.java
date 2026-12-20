@@ -64,7 +64,14 @@ public final class Wire {
         }
     }
     public record Result(UUID request,UUID player,String target,Access access) {}
-    public record Update(long seq,long time,Directory directory,Result result) {}
+    public static final String CHAT_CHANNEL="fancraft:chat";
+    public record ChatRequest(UUID generation,UUID request,UUID player,long time,String text) {}
+    public record Relay(UUID sender,String name,String server,String text,Set<UUID> viewers) {
+        public Relay { viewers=Set.copyOf(viewers); }
+    }
+    public record Update(long seq,long time,Directory directory,Result result,Relay chat) {
+        public Update(long seq,long time,Directory directory,Result result) { this(seq,time,directory,result,null); }
+    }
     public static boolean fresh(long sent,long now,long age) { return sent>=now-age && sent<=now+2000; }
     public static String encode(Object message) {
         String json=JSON.toJson(message);

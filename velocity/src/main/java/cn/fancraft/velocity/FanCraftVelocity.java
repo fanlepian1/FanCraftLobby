@@ -22,6 +22,9 @@ import static cn.fancraft.protocol.Wire.*;
 
 public final class FanCraftVelocity {
     private static final MinecraftChannelIdentifier CHANNEL_ID=MinecraftChannelIdentifier.from(CHANNEL);
+    private static final MinecraftChannelIdentifier CHAT_ID=MinecraftChannelIdentifier.from(CHAT_CHANNEL);
+    private record Recent(long time,String text) {}
+    private final Map<Player,Recent> chatCooldown=new HashMap<>();
     private final ProxyServer proxy;
     private final Logger log;
     private final Path path;
@@ -44,10 +47,21 @@ public final class FanCraftVelocity {
         gateway=new Gateway(catalog,proxy,log);
         config=catalog;
         proxy.getChannelRegistrar().register(CHANNEL_ID);
+        proxy.getChannelRegistrar().register(CHAT_ID);
         gateway.start();
         proxy.getScheduler().buildTask(this,this::probe).repeat(5,TimeUnit.SECONDS).schedule();
         proxy.getScheduler().buildTask(this,this::tick).repeat(1,TimeUnit.SECONDS).schedule();
         var commands=proxy.getCommandManager();
+        if (!catalog.chatServers().isEmpty()) commands.register(commands.metaBuilder("fclglobal").plugin(this).build(),
+                (SimpleCommand)i -> {
+                    if (!(i.source() instanceof Player p)) return;
+                    var connection=p.getCurrentServer().orElse(null);
+                    if (connection==null) return;
+                    var id=name(connection.getServer());
+                    var node=config.nodes().get(id);
+                    if (node!=null && node.role.equals("bridge")) relay(p,id,String.join(" ",i.arguments()));
+                    else p.sendMessage(Component.text("请在大厅使用 /global 消息"));
+                });
         commands.register(commands.metaBuilder("fclretry").plugin(this).build(),(SimpleCommand)i -> {
             if (i.source() instanceof Player p && waiting.containsKey(p)) retry(p);
         });
@@ -106,7 +120,49 @@ public final class FanCraftVelocity {
                 config.waiting().contains(id) && !attempts(p).contains(id))
             e.setResult(ServerPreConnectEvent.ServerResult.denied());
     }
+    static String normalizeChat(String input) {
+        return java.text.Normalizer.normalize(input,java.text.Normalizer.Form.NFKC)
+                .toLowerCase(Locale.ROOT).replaceAll("[\\p{Z}\\p{C}\\s]+","");
+    }
+    private void relay(Player player,String server,String text) {
+        if (!config.chatServers().contains(server) || !player.hasPermission("fcl.chat.global")) {
+            player.sendMessage(Component.text("全局频道未开放或无权使用。"));return;
+        }
+        String key=normalizeChat(text);
+        if (key.isEmpty() || text.codePointCount(0,text.length())>256 || text.codePoints().anyMatch(Character::isISOControl)
+                || config.chatFilter().stream().anyMatch(key::contains)) {
+            player.sendMessage(Component.text("全局频道拒绝了该内容。"));return;
+        }
+        synchronized(chatCooldown) {
+            var previous=chatCooldown.get(player);
+            if (previous!=null && now()-previous.time()<(previous.text().equals(key)?10000:1500)) {
+                player.sendMessage(Component.text("全局频道发送过快。"));return;
+            }
+            chatCooldown.put(player,new Recent(now(),key));
+        }
+        gateway.chat(new Relay(player.getUniqueId(),player.getUsername(),server,text,Set.of()));
+        var message=Component.text("[全局/"+server+"] "+player.getUsername()+" › "+text);
+        for (String id:config.chatServers()) if (config.nodes().get(id).role.equals("bridge"))
+            proxy.getServer(id).ifPresent(s->s.getPlayersConnected().stream()
+                    .filter(p->p.hasPermission("fcl.chat.global")).forEach(p->p.sendMessage(message)));
+    }
+    private void chat(PluginMessageEvent event) {
+        event.setResult(PluginMessageEvent.ForwardResult.handled());
+        if (!(event.getSource() instanceof ServerConnection sc) || !(event.getTarget() instanceof Player p)
+                || sc.getPlayer()!=p || p.getCurrentServer().orElse(null)!=sc || event.getData().length>4096) return;
+        String id=name(sc.getServer());
+        var node=config.nodes().get(id);
+        if (node==null || !node.role.equals("lobby")) return;
+        ChatRequest req;
+        try { req=decode(new String(event.getData(),java.nio.charset.StandardCharsets.UTF_8),ChatRequest.class); }
+        catch (RuntimeException ex) { return; }
+        long time=now();
+        if (req.text()==null || req.request()==null || !p.getUniqueId().equals(req.player()) || !fresh(req.time(),time,5000)
+                || !gateway.valid(id,req.generation()) || seen.size()>=4096 || seen.putIfAbsent(req.request(),time)!=null) return;
+        relay(p,id,req.text());
+    }
     @Subscribe public void message(PluginMessageEvent event) {
+        if (CHAT_ID.equals(event.getIdentifier())) { chat(event);return; }
         if (!CHANNEL_ID.equals(event.getIdentifier())) return;
         event.setResult(PluginMessageEvent.ForwardResult.handled());
         if (config==null || !(event.getSource() instanceof ServerConnection sc) ||
@@ -189,6 +245,7 @@ public final class FanCraftVelocity {
         tried.remove(p);
         moving.remove(p);
         cooldown.remove(p);
+        synchronized(chatCooldown) { chatCooldown.remove(p); }
         pending.remove(p);
     }
     private void retry(Player p) {

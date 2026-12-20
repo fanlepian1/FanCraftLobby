@@ -50,8 +50,8 @@ hover: "<gold>%player_name% · 到访 %player_visits% 次"
 ```
 
 - `format` 必须包含 `%chat_message%`。max-length 为 1～256，cooldown-ms 为 0～60000，repeat-ms 为 0～300000。改完执行 `fcl reload chat`。
-- `mode: proxy` 用于代理已接管聊天的网络。`mode: "off"` 关闭大厅本地聊天。默认配置的 suggest 只建议一条命令，私聊功能需要对应插件提供。
-- `fcl.chat.silent` 免进出广播，`fcl.chat.bypass` 绕过聊天频率限制。`/playerctl mute 玩家名` 只影响本次会话的大厅本地聊天，需 fcl.players.manage 和 fcl.players.mute。
+- `mode: proxy` 用于代理已接管聊天的网络。`mode: "off"` 关闭大厅本地聊天。默认 `suggest` 点击名字后预填内置 `/msg`。同大厅私聊需要 `mode: local` 和 `direct: true`。更多设置见[聊天与公告](messages.md)。
+- `fcl.chat.silent` 免进出广播，`fcl.chat.bypass` 绕过聊天频率限制。`/playerctl mute 玩家名` 限制本次会话从大厅发出的聊天、私聊和跨服消息，需 fcl.players.manage 和 fcl.players.mute。
 
 ## 玩家自己改什么
 

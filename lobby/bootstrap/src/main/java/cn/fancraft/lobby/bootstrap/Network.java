@@ -15,7 +15,20 @@ final class Network implements AutoCloseable {
     private final SqliteStore store;
     private final Map<UUID,Pending> pending=new HashMap<>();
     private final ArrayBlockingQueue<Result> results=new ArrayBlockingQueue<>(256);
+    private final ArrayBlockingQueue<Update> chat=new ArrayBlockingQueue<>(128);
     private volatile Update snapshot;
+    boolean global(Player player,String text) {
+        var state=current();
+        if (state==null) return false;
+        player.sendPluginMessage(CHAT_CHANNEL,encode(new ChatRequest(state.directory().generation(),
+                UUID.randomUUID(),player.getUuid(),System.currentTimeMillis(),text)));
+        return true;
+    }
+    Relay pollChat() {
+        for (Update item;(item=chat.poll())!=null;)
+            if (current()!=null && fresh(item.time(),System.currentTimeMillis(),5000)) return item.chat();
+        return null;
+    }
     private Update rendered;
     private Control control;
     Network(SqliteStore store) { this.store=store; }
@@ -23,7 +36,8 @@ final class Network implements AutoCloseable {
         control=new Control("lobby",() -> null,maintenance,update -> {
             if (update.directory()!=null) snapshot=update;
             if (update.result()!=null) results.offer(update.result());
-        },() -> snapshot=null);
+            if (update.chat()!=null) chat.offer(update);
+        },() -> { snapshot=null;chat.clear(); });
         control.start();
     }
     private Update current() {

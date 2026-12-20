@@ -9,3 +9,6 @@ servers:
   fabric: {name: 模组服, group: survival, order: 2, bridge: AUTO}
 # 可选，同步当前大厅玩家的 fcl.group.<组名> 节点，最多 8 个。
 permission-groups: []
+# 配置参与全局聊天的节点，如 [lobby, survival, fabric]，并在代理授予 fcl.chat.global。
+chat-servers: []
+chat-filter: []

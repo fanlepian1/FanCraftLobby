@@ -1,0 +1,16 @@
+config-version: 1
+locale: zh_cn
+timezone: Asia/Shanghai
+interval: 5m
+random: false
+# 去掉下一行注释启用轮播。只配置 messages 不会主动推送。
+# rotation: [guide, settings]
+messages:
+  - id: guide
+    text: "<gold>右键指南针或输入 /servers 选择子服。"
+    translations: {en: "<gold>Use the compass or /servers to choose a server."}
+  - id: settings
+    type: actionbar
+    duration: 3s
+    text: "<aqua>输入 /settings 调整你的大厅偏好。"
+    translations: {en: "<aqua>Use /settings to customize your lobby."}

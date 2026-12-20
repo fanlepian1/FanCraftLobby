@@ -1,8 +1,6 @@
 package cn.fancraft.lobby.bootstrap;
 
 import cn.fancraft.lobby.engine.*;
-import net.kyori.adventure.text.Component;
-import net.kyori.adventure.text.event.ClickEvent;
 import net.minestom.server.MinecraftServer;
 import net.minestom.server.entity.Player;
 import net.minestom.server.command.builder.*;
@@ -19,15 +17,16 @@ final class Community implements AutoCloseable {
     private final List<Command> fixed=new ArrayList<>();
     private FeaturePlan plan;
     private final Map<Player,State> states=new HashMap<>();
-    private long delivered,blocked,executed;
+    private final ChatService chat;
+    private long executed;
     private static final class State {
-        String previous;
-        long chatAt,commandAt=Long.MIN_VALUE;
+        long commandAt=Long.MIN_VALUE;
         final Map<String,Long> deadlines=new HashMap<>();
         final Map<String,Runnable> pending=new HashMap<>();
     }
     Community(Gameplay host,FeaturePlan plan) {
         this.host=host;
+        chat=new ChatService(host,plan);
         this.plan=plan;
     }
     void start() {
@@ -46,14 +45,18 @@ final class Community implements AutoCloseable {
                 case "playerctl" -> "fcl.players.manage";
                 default -> null;
             },false,(p,args)->host.current(p).control(command,args)));
+        for (String command:List.of("channel","global","msg","reply","ignore","unignore","announce","language"))
+            fixed.add(register(command,List.of(),command.equals("announce")?"fcl.announce":null,false,
+                    (p,args)->chat.command(host.current(p),command,args)));
         replace(plan);
     }
     void update(FeaturePlan next,Set<String> changed) {
         if (changed.contains("command") || changed.contains("shared")) replace(next);
         else {
-            plan=new FeaturePlan(next.clock(),next.board(),next.tab(),next.chat(),plan.commands());
+            plan=new FeaturePlan(next.clock(),next.board(),next.tab(),next.chat(),next.messages(),plan.commands());
             if (changed.contains("permissions")) cancelPending();
         }
+        chat.update(plan);
     }
     private void cancelPending() {
         for (var state:states.values()) {
@@ -95,7 +98,7 @@ final class Community implements AutoCloseable {
                 (input!=null || !hidden && (permission==null || host.permitted(p,permission))));
         var args=ArgumentType.StringArray("args");
         var route=plan.commands().get(name);
-        if (route!=null && route.argument().equals("player") || name.equals("ride") || name.equals("ipinfo")) {
+        if (route!=null && route.argument().equals("player") || name.equals("msg") || name.equals("ignore") || name.equals("ride") || name.equals("ipinfo")) {
             args.setSuggestionCallback((sender,ctx,suggestion)->{
                 synchronized (host) {
                     if (!(sender instanceof Player viewer) || permission!=null && !host.permitted(viewer,permission)) return;
@@ -192,42 +195,11 @@ final class Community implements AutoCloseable {
             if (other!=null && viewer!=p && other.visible(p) && other.option("announcements")) viewer.sendMessage(text);
         }
     }
-    void chat(PlayerChatEvent event) {
-        var p=event.getPlayer();
-        var user=host.current(p);
-        var chat=plan.chat();
-        event.setCancelled(true);
-        if (user==null || chat.mode().equals("proxy")) return;
-        if (user.muted || !user.option("chat") || chat.mode().equals("off") || !user.matches(chat.condition(),null,event.getRawMessage().strip())
-                || chat.permission()!=null && !user.allowed(chat.permission())) {
-            p.sendMessage("当前不能发言。"); return;
-        }
-        String text=event.getRawMessage().strip();
-        String key=text.toLowerCase(Locale.ROOT);
-        long now=System.nanoTime();
-        var state=states.computeIfAbsent(p,k->new State());
-        if (text.isBlank() || text.codePointCount(0,text.length())>chat.length() ||
-                !user.allowed("fcl.chat.bypass") && state.previous!=null &&
-                (now-state.chatAt<chat.delay()*1_000_000L ||
-                    key.equals(state.previous) && now-state.chatAt<chat.repeat()*1_000_000L)) {
-            blocked++;
-            p.sendMessage("消息过长、重复或发送过快。");
-            return;
-        }
-        state.chatAt=now;
-        state.previous=key;
-        Component name=Component.text(p.getUsername()).hoverEvent(user.render(chat.hover()));
-        if (!chat.click().isEmpty()) name=name.clickEvent(ClickEvent.suggestCommand(chat.click().replace("%player_name%",p.getUsername())));
-        event.getRecipients().removeIf(viewer->{
-            var other=host.current(viewer);
-            return other==null || !other.option("chat") || !other.canSee(p);
-        });
-        event.setFormattedMessage(user.chat(chat.format(),text,name));
-        delivered++;
-        event.setCancelled(false);
-    }
-    void leave(Player p) { states.remove(p); }
-    String diagnostics() { return " chats="+delivered+" chatBlocked="+blocked+" customCommands="+executed; }
+    void chat(PlayerChatEvent event) { chat.chat(event); }
+    void relay() { chat.relay(); }
+    String chatStats() { return chat.stats(); }
+    void leave(Player p) { states.remove(p);chat.leave(p); }
+    String diagnostics() { return chat.diagnostics()+" customCommands="+executed; }
     @Override public void close() {
         var manager=MinecraftServer.getCommandManager();
         fixed.forEach(manager::unregister);

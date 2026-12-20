@@ -4,7 +4,7 @@ import {resolve,join} from 'node:path';
 import {createServer} from 'node:net';
 import {setTimeout as sleep} from 'node:timers/promises';
 import assert from 'node:assert/strict';
-const release='0.13.0';
+const release='0.14.0';
 const dist=resolve('build/distributions'),jar=dist+'/FanCraftLobby-'+release+'.jar';
 mkdirSync('cache/gui',{recursive:true});
 const cwd=mkdtempSync(resolve('cache/gui/forms-'));

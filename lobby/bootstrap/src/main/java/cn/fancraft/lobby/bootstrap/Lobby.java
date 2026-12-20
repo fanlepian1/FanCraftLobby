@@ -116,7 +116,7 @@ final class Lobby implements AutoCloseable {
         ready=true;
         if (!safe && !local && System.getenv("FCL_CONTROL_URI")!=null)
             gameplay.network.start(() -> !ready || maintenance || !store.healthy());
-        CONTROL.info("READY FanCraftLobby 0.13.0 Dev id={} auth={} safe={} 127.0.0.1:{} protocol={} java={} startupMs={} {}",
+        CONTROL.info("READY FanCraftLobby 0.14.0 Dev id={} auth={} safe={} 127.0.0.1:{} protocol={} java={} startupMs={} {}",
                 boot.id(),local?"LOCAL-TEST":"VELOCITY",safe,boot.port(),MinecraftServer.PROTOCOL_VERSION,
                 Runtime.version(),(System.nanoTime()-start)/1_000_000,diagnostics());
     }
@@ -428,7 +428,7 @@ final class Lobby implements AutoCloseable {
     private Path exportDiagnostics() throws IOException {
         Path reports=Files.createDirectories(root.resolve("logs/reports"));
         Path file=Files.createTempFile(reports,"diagnostics-",".txt");
-        var report=new StringBuilder("FanCraftLobby 0.13.0 Dev / API 0.7.0 / schema 1\n");
+        var report=new StringBuilder("FanCraftLobby 0.14.0 Dev / API 0.7.0 / schema 1\n");
         report.append("server=").append(boot.id()).append(" local=").append(local)
                 .append(" safe=").append(safe).append(" java=").append(Runtime.version())
                 .append(" protocol=").append(MinecraftServer.PROTOCOL_VERSION)
@@ -493,6 +493,15 @@ final class Lobby implements AutoCloseable {
             }
             return;
         }
+        if (cmd.startsWith("fcl announce ") && parts.length==3 && !safe) {
+            if (!parts[2].matches("[a-z][a-z0-9_-]{0,31}")) throw new IllegalArgumentException("公告 ID 无效");
+            MinecraftServer.getSchedulerManager().scheduleNextTick(()->{
+                synchronized (gameplay) {
+                    if (!closed) CONTROL.info("ANNOUNCE {} id={}",gameplay.announce(parts[2])?"OK":"UNKNOWN",parts[2]);
+                }
+            });
+            return;
+        }
         switch (cmd) {
             case "fcl sample" -> CONTROL.info("SAMPLE {} {} {}",ticks.drain(),ProcessMetrics.extended(),diagnostics());
             case "fcl diagnostics" -> CONTROL.info("DIAGNOSTICS {}",diagnostics());
@@ -507,7 +516,7 @@ final class Lobby implements AutoCloseable {
                 else if (parts.length==3 && cmd.startsWith("fcl profile ")) {
                     var id=UUID.fromString(parts[2]);
                     CONTROL.info("PROFILE {}",store.lookup(id).orTimeout(3,TimeUnit.SECONDS).join());
-                } else CONTROL.info("stop | fcl sample | fcl diagnostics | modules | module info/enable/disable/reload <id> | config check/diff/backup/migrate/restore <id> <scope> | reload [scope] | maintenance on/off | profile <uuid>");
+                } else CONTROL.info("stop | fcl announce <id> | fcl sample | fcl diagnostics | modules | module info/enable/disable/reload <id> | config check/diff/backup/migrate/restore <id> <scope> | reload [scope] | maintenance on/off | profile <uuid>");
             }
         }
     }

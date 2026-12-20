@@ -8,7 +8,7 @@ import org.yaml.snakeyaml.*;
 import org.yaml.snakeyaml.constructor.SafeConstructor;
 import static cn.fancraft.protocol.Wire.*;
 
-record Catalog(int port,String lobby,List<String> waiting,int timeout,Map<String,Node> nodes,Set<String> permissionGroups) {
+record Catalog(int port,String lobby,List<String> waiting,int timeout,Map<String,Node> nodes,Set<String> permissionGroups,Set<String> chatServers,List<String> chatFilter) {
     static Catalog load(ProxyServer proxy,Path root) throws IOException {
         Files.createDirectories(root);
         Path file=root.resolve("servers.yml");
@@ -59,7 +59,19 @@ record Catalog(int port,String lobby,List<String> waiting,int timeout,Map<String
             if (!(value instanceof String name) || !name.matches("[a-z][a-z0-9_-]{0,23}") ||
                     !roles.add(name) || roles.size()>8) throw new IllegalArgumentException("permission-groups 无效");
         }
-        return new Catalog(port,main,waiting,timeout,Collections.unmodifiableMap(nodes),Set.copyOf(roles));
+        var chat=new HashSet<String>();
+        for (Object value:(List<?>)cfg.getOrDefault("chat-servers",List.of())) {
+            if (!(value instanceof String name) || !nodes.containsKey(name) || !chat.add(name))
+                throw new IllegalArgumentException("chat-servers 无效");
+        }
+        var words=new ArrayList<String>();
+        for (Object value:(List<?>)cfg.getOrDefault("chat-filter",List.of())) {
+            if (!(value instanceof String word) || word.isBlank() || word.length()>64 || words.size()>=128)
+                throw new IllegalArgumentException("chat-filter 无效");
+            words.add(FanCraftVelocity.normalizeChat(word));
+        }
+        return new Catalog(port,main,waiting,timeout,Collections.unmodifiableMap(nodes),Set.copyOf(roles),
+                Set.copyOf(chat),List.copyOf(words));
     }
     private static String field(Map<?,?> map,String key,String fallback) {
         if (!map.containsKey(key)) return fallback;

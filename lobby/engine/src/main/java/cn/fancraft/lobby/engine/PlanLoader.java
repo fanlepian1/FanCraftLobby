@@ -23,6 +23,7 @@ public final class PlanLoader {
     private final Map<String,Object> actions=new LinkedHashMap<>(),rules=new LinkedHashMap<>(),templates=new LinkedHashMap<>();
     private final Map<String,Object> formulas=new LinkedHashMap<>();
     private final Map<String,Set<String>> links=new LinkedHashMap<>();
+    private final Set<String> noticeTargets=new HashSet<>();
     private final Set<String> menuTargets=new HashSet<>();
     private final Conditions conditions=new Conditions(rules,templates.keySet());
     private ZoneId zone=ZoneId.systemDefault();
@@ -146,7 +147,7 @@ public final class PlanLoader {
         });
         var heights=new HashMap<String,Integer>();
         for (var id:actions.keySet()) height(id,new LinkedHashSet<>(),heights);
-        return new Program(groups,items,zone,menuTargets,rules,derived);
+        return new Program(groups,items,zone,menuTargets,noticeTargets,rules,derived);
     }
 
     private int height(String id,Set<String> path,Map<String,Integer> cache) {
@@ -376,9 +377,14 @@ public final class PlanLoader {
                 if (type.equals("open-menu")) menuTargets.add(target);
                 yield run -> run.deliver(type,target,null);
             }
+            case "notice" -> {
+                String key=f.string("id");
+                noticeTargets.add(key);
+                yield run -> run.deliver(type,key,null);
+            }
             case "preference" -> {
                 String key=f.string("key"),value=f.or("value","toggle");
-                if (!Set.of("sidebar","chat","announcements","sounds","particles","holograms","welcome","badge","visibility").contains(key)
+                if (!Set.of("private","mentions","global","sidebar","chat","announcements","sounds","particles","holograms","welcome","badge","visibility").contains(key)
                         || !(key.equals("badge")?value.matches("[a-z][a-z0-9_-]{0,23}"):
                         key.equals("visibility")?Set.of("all","admins","hidden","toggle").contains(value):
                         Set.of("on","off","toggle").contains(value))) throw f.bad("无效玩家偏好");
@@ -387,7 +393,7 @@ public final class PlanLoader {
             case "close-menu","spawn","visibility","menu-back" -> run -> run.deliver(type,null,null);
             default -> throw f.bad("未知或未授权动作 "+type);
         };
-        boolean effect=Set.of("preference","give","remove","connect","open-menu","teleport","spawn","menu-back","visibility",
+        boolean effect=Set.of("notice","preference","give","remove","connect","open-menu","teleport","spawn","menu-back","visibility",
                 "extension","player-command","console-command","proxy-command","broadcast").contains(type);
         var yes=effect && f.has("on-success")?steps(f.take("on-success"),depth+1):null;
         var no=effect && f.has("on-rejected")?steps(f.take("on-rejected"),depth+1):null;

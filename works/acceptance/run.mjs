@@ -33,6 +33,15 @@ console.log(cwd);
 const begin=performance.now();
 stage(env,o.map??o.fixture,o.spawn?.split(',').map(Number));
 if(o.dynamic){
+  write('modules/announcement/config.yml',`config-version: 1
+interval: 3s
+rotation: [news, stats, title, reminder]
+messages:
+  - {id: news, text: "Welcome %player_name%"}
+  - {id: stats, type: bossbar, text: "Online %server_online%", duration: 2s}
+  - {id: title, type: title, text: "FanCraft", duration: 1s}
+  - {id: reminder, type: actionbar, text: "Select a server"}
+`);
   write('configs/permissions.yml',`config-version: 1
 administrators: []
 default-permissions: []
@@ -92,12 +101,13 @@ write('configs/network.yml','config-version: 1\nport: '+port+'\n');
 write('configs/performance.yml',read('configs/performance.yml').replace('chunk-view-distance: 3','chunk-view-distance: '+view));
 const world=cli('--world-apply','test');
 assert.match(world,/WORLD OK .*npc=25 holograms=20 menus=5/);
-const meta={dynamic:!!o.dynamic,version:'0.13.0',jarSHA256:sha(jar),clientSHA256:sha(client),
+const meta={dynamic:!!o.dynamic,version:'0.14.0',jarSHA256:sha(jar),clientSHA256:sha(client),
   start:new Date().toISOString(),platform:process.platform,kernel:os.release(),cpu:os.cpus()[0]?.model,
   availableProcessors:os.availableParallelism(),totalMemory:os.totalmem(),gc,view,seconds,warmup,flags,
   java:execFileSync(java,['--version'],{encoding:'utf8'}).split(/\r?\n/)[0],auth:'local loopback',protocol:'1.21.11',
   map:o.map?'external copy':'replacement fixture',scene:world.trim().split(' source=').pop(),
   preflightMs:Math.round(performance.now()-begin),extensions:o.bare?[]:['GSit','IP2Region'],xdb,
+  messaging:o.dynamic?'10 chats/s, mentions, 4 rotating outputs every 3 s':null,
   playerWorkload:o.dynamic?'inherited group, first join, persistent badge and sounds preference':null,
   displayWorkload:o.dynamic?'20 animated, 20 personal, 2 visits ranking lines':null,guiAnimation:!!o.dynamic, engineWorkload:o.dynamic?'menu open, condition, session TTL, derived count, parameterized call, global add':null, workload:'15 mannequin + 10 villager, 20x4 holograms, 5x54 menus, 5 hotbar, 10 scoreboard lines and dynamic Tab'};
 if(process.platform==='linux') meta.os=readFileSync('/etc/os-release','utf8').match(/^PRETTY_NAME=(.+)$/m)?.[1];
@@ -164,6 +174,7 @@ async function hold(phase,target,period) {
   const first=await sample(phase+'-start',target);
   let last=first;
   for(let i=1;elapsed<period*1000;i++) {
+    if(o.dynamic && phase==='steady') bots.send('chat '+i);
     const next=phase==='steady' && (i-1)%120>=25 && (i-1)%120<55 && i<=period-20;
     if(next!==spread){bots.send(next?'spread':'gather');spread=next}
     await sleep(Math.max(1,start+i*1000-performance.now()));
@@ -175,6 +186,7 @@ async function hold(phase,target,period) {
   }
   console.log(phase,target,Math.round(elapsed/1000),'seconds',last.clicks,'clicks');
   if(phase==='steady') for(const key of ['clicks','hotbarUses','npcClicks']) assert(last[key]>first[key],key+' did not advance');
+  if(phase==='steady' && o.dynamic) assert(last.chats>first.chats && last.notices>first.notices);
   return last;
 }
 async function population(n) {

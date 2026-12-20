@@ -13,7 +13,8 @@ const fixtureArg=process.argv.find(arg=>arg.startsWith('--fixture='));
 const fixture=fixtureArg?resolve(fixtureArg.slice(10),'region'):null;
 process.chdir('cache/network');
 const read=p=>readFileSync(p,'utf8'), write=writeFileSync;
-const v13=process.argv.includes('--v13');
+const v14=process.argv.includes('--v14');
+const v13=v14||process.argv.includes('--v13');
 const v12=v13||process.argv.includes('--v12');
 const v11=v12||process.argv.includes('--v11');
 const v101=v11||process.argv.includes('--v101');
@@ -22,7 +23,7 @@ const v09=v10||process.argv.includes('--v09');
 const v08=v09||process.argv.includes('--v08');
 const v07=v08||process.argv.includes('--v07');
 const v06=v07||process.argv.includes('--v06');
-const release=v13?'0.13.0':v12?'0.12.0':v11?'0.11.0':v101?'0.10.1':v10?'0.10.0':v09?'0.9.0':v08?'0.8.0':v07?'0.7.0':'0.6.0';
+const release=v14?'0.14.0':v13?'0.13.0':v12?'0.12.0':v11?'0.11.0':v101?'0.10.1':v10?'0.10.0':v09?'0.9.0':v08?'0.8.0':v07?'0.7.0':'0.6.0';
 const jar=name=>dist+'/FanCraft'+name+(v06?'-'+release+'.jar':'-0.5.0.jar');
 const random=()=>randomBytes(32).toString('hex');
 const secret=random(), nodes=['lobby','waiting','survival','fabric'], ports={}, tokens={};
@@ -86,6 +87,12 @@ default-permissions: []
 groups:
   probe: {proxy: true, allow: [fcl.test.probe]}
 `);
+}
+if(v14){
+  const servers='proxy/plugins/fancraft/servers.yml';
+  write(servers,read(servers).replace('chat-servers: []','chat-servers: [lobby, survival, fabric]'));
+  const chat='lobby/modules/chat/config.yml';
+  write(chat,read('../../lobby/bootstrap/src/main/resources/hub/chat.yml').replace('channels:', 'channels:\n  - {id: global}'));
 }
 function run(key,args,env={},cwd=key){
   const proc=spawn('java',['-XX:ActiveProcessorCount=2','-XX:+UseSerialGC','-Xmx'+(['paper','fabric'].includes(key)?'750m':'256m'),...args],
@@ -206,7 +213,7 @@ try {
     load.stdin.end();
     await sleep(5500);
   }
-  const client=run('client',['-cp',clients,'cn.fancraft.bench.Load',String(ports.proxy),'--network'],{},'.');
+  const client=run('client',['-cp',clients,'cn.fancraft.bench.Load',String(ports.proxy),v14?'--display':'--network'],{},'.');
   client.say('1');
   await client.wait(/spawn /,15000);
   if(v13){
@@ -215,6 +222,16 @@ try {
     unlinkSync(markerFile);
     await diagnostics(/engineUsers=1 .*proxyRoles=0/);
     console.log('PASS Velocity role grant and live revocation');
+  }
+  if (v14) {
+    client.say('3');
+    await client.wait(/CLIENT 3,0,/,20000);
+    await diagnostics(/engineUsers=3 /);
+    client.say('act 0 global VIEW_LOBBY_test');
+    await client.wait(/DISPLAY 1 SystemChatPacket VIEW_LOBBY_test/);
+    client.say('act 2 global VIEW_REFUSED_test');
+    await sleep(800);
+    assert.doesNotMatch(client.output,/DISPLAY 2 .*VIEW_LOBBY_test|DISPLAY .*VIEW_REFUSED_test/);
   }
   async function click(key){
     for(const action of ['menu','servers']){
@@ -251,6 +268,16 @@ try {
   }
   await sleep(2500);
   assert.equal(lastServer(),'survival');
+  if (v14) {
+    client.say('act 0 fclglobal VIEW_PAPER_test');
+    await client.wait(/DISPLAY 1 SystemChatPacket VIEW_PAPER_test/);
+    client.say('act 1 global VIEW_FROMHUB_test');
+    await client.wait(/DISPLAY 0 SystemChatPacket VIEW_FROMHUB_test/);
+    assert.doesNotMatch(client.output,/DISPLAY 2 .*VIEW_(PAPER|FROMHUB)_test/);
+    client.say('1');
+    await diagnostics(/engineUsers=0 /);
+    console.log('PASS Velocity global chat, permission isolation and Paper round trip');
+  }
   const before=proxy.output.length;
   await paper.stop();
   await proxy.wait(/FclProbe0 -> lobby.*connected/,15000,before);

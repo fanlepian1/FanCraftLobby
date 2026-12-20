@@ -9,6 +9,7 @@
 | 改动 | 如何生效 |
 | --- | --- |
 | 只改 NPC、聊天、权限或计分板 | 先执行 `fcl config check` 和 `fcl config diff`，再按需执行 `fcl reload npc`、`fcl reload chat`、`fcl reload permissions` 或 `fcl reload scoreboard` |
+| 只改公告或翻译 | 执行 `fcl reload announcement`，用 `fcl announce guide` 试发已有模板。`fcl reload messages` 管理基础欢迎语，聊天反馈用 `fcl reload chat` |
 | 只改一个菜单 | `fcl reload menu servers` 只发布选服页。修改多个菜单或入口用 `fcl reload menu` |
 | 多个模块相互引用 | 同时写完所有文件，检查后执行 `fcl reload`。只重载单组时其他模块仍使用旧快照 |
 | 端口、人数、视距、地图、保护、初始显隐、扩展 JAR | `fcl config diff` 可判断受管配置是否需重启。扩展 JAR 和扩展自己的配置需要单独检查 |
@@ -16,11 +17,13 @@
 
 校验失败时先看控制台的文件名和字段名。`REJECTED` 表示本次发布未生效，磁盘中的错误仍需修复。要恢复菜单，执行 `fcl config restore <备份ID> menu`，替换尖括号及其中内容。恢复所有受管配置把 menu 改成 all。出现 `disk-only` 后再做检查、差异比对和重载或重启。若恢复需要删除新文件，先将冲突文件移出受管目录。
 
+执行 `fcl diagnostics`，对比发送前后的 `chats`、`chatBlocked`、`privateMessages`、`globalChats`、`ignored` 和 `notices`。`noticeQueued` 统计进入等待队列的次数，`noticeDropped` 增长时检查同屏竞争、等待超时和接收条件。排查步骤见[聊天与公告](messages.md)。
+
 ## 升级、备份与回退
 
 1. 执行 `fcl maintenance on`，在代理端确认停止分流并转移玩家。输入 `stop`，等待 `STOPPED`。不要同时启动两个指向同一目录的进程。
 2. 停服后备份整个运行目录，尤其是 `config.yml`、`configs/`、`modules/`、`worlds/`、`data/` 和 `extensions/`。另存代理和子服配置，密钥单独安全备份。不要把数据库、日志或备份提交到公开仓库。
-3. 在副本上替换同版本组件。`--init` 补缺失文件，不覆盖已有自定义配置。旧 security v1 升级可执行 `java -jar FanCraftLobby-0.13.0.jar --migrate`，然后执行 `--check` 和 `--world-check`。迁移命令不导入 Paper 插件数据。
+3. 在副本上替换同版本组件。`--init` 补缺失文件，不覆盖已有自定义配置。旧 security v1 升级可执行 `java -jar FanCraftLobby-0.14.0.jar --migrate`，然后执行 `--check` 和 `--world-check`。迁移命令不导入 Paper 插件数据。
 4. 先隔离测试，再用正式入口检查权限、位置、菜单和跨服。核对维护状态，验收通过后恢复分流。若升级失败，先停服并恢复配套的旧程序和数据。地图单独回退见 [换图](world.md)。
 
 ## 先看哪些指标

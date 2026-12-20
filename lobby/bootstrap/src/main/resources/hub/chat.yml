@@ -12,3 +12,11 @@ repeat-ms: 10000
 format: "<dark_gray>[<aqua>大厅<dark_gray>] <yellow>%player_prefix%%player_title%%player_name%%player_suffix% <gray>› <white>%chat_message%"
 hover: "<gold>%player_name% <gray>· 到访 %player_visits% 次"
 suggest: "/msg %player_name% "
+# 可选设置见 wiki/messages.md。频道 global 须同时配置 Velocity。
+burst: 5
+window: 5s
+direct: true
+channels:
+  - {id: near, radius: 24, format: "<green>[附近] <white>%player_name% <gray>› <white>%chat_message%"}
+  - {id: staff, permission: fcl.chat.staff, format: "<gold>[管理] %player_name% › %chat_message%"}
+# blocked-words: ["示例过滤词"]

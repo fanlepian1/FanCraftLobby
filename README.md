@@ -2,13 +2,15 @@
 
 **为 Minecraft Java 群组服准备的轻量主大厅。** 玩家在 Velocity 完成登录，进入大厅后可以点击 NPC、右键指南针或输入 `/servers` 选择子服。生存、红石、模组等玩法留在原来的 Paper 或 Fabric 子服。
 
-[开服步骤](#第一次开服) · [配置 Wiki](wiki/README.md) · [Velocity 接入](wiki/velocity.md) · [迁移已有大厅](wiki/world.md) · [故障排查](wiki/operations.md)
+[开服步骤](#第一次开服) · [配置 Wiki](wiki/README.md) · [聊天与公告](wiki/messages.md) · [Velocity 接入](wiki/velocity.md) · [迁移已有大厅](wiki/world.md) · [故障排查](wiki/operations.md)
 
 | 当前版本 | 大厅运行环境 | 直连测试客户端 | 默认监听 | 人数上限 |
 | --- | --- | --- | --- | --- |
-| 0.13.0 Dev | Java 25 | Java 版 1.21.11 | `127.0.0.1:25566` | 50 人 |
+| 0.14.0 Dev | Java 25 | Java 版 1.21.11 | `127.0.0.1:25566` | 50 人 |
 
 FanCraftLobby 基于 Minestom，是独立运行的服务端。**不要把大厅 JAR 放进 Paper 的 plugins 目录。** 只想先看看效果的话，一份大厅 JAR 就能在本机启动，无需代理、外部数据库或自备地图。
+
+**0.14.0 新增**　内置附近频道、管理频道、私聊与屏蔽。公告可按玩家语言和条件投递到聊天栏、Title、ActionBar 或 BossBar。自动轮播和 Velocity 跨服频道默认关闭，升级方法见[配置指南](wiki/messages.md)。
 
 ## 和 Paper 做大厅有什么区别？
 
@@ -24,7 +26,7 @@ Paper 兼容性及安装方式见 [Paper 入门](https://docs.papermc.io/paper/g
 
 ### 50 人需要多少内存？
 
-[0.13.0 本机实测](docs/results/players-0.13.0.json)中，50 个协议客户端满载 60 秒，**大厅进程工作集峰值 163.63 MiB，平均 19.997 TPS**。爬坡、重连和清场在内的全程采样峰值为 165.03 MiB。场景有 25 个 NPC、20 块动态全息牌、5 套菜单、计分板、Tab 和持久称号。
+[0.14.0 本机实测](docs/results/messages-0.14.0.json)中，50 个协议客户端满载 60 秒，**大厅进程工作集峰值 166.57 MiB，平均 20.013 TPS**。爬坡、重连和清场在内的全程采样峰值为 167.77 MiB。场景有 25 个 NPC、20 块动态全息牌、5 套菜单、计分板、Tab 和持久称号，另有每秒 10 条聊天、提及和每 3 秒轮换一次的四种公告。
 
 测试使用 Windows、Java 25、替代地图、区块视距 3 和 `-Xmx160m`。数字只统计大厅进程，不含代理、子服与客户端。没有同条件 Paper 对照数据，无法据此给出节省比例。400 MB 是项目目标，部署前请用实际地图在目标主机复测。[如何复测](wiki/operations.md)
 
@@ -34,34 +36,34 @@ Paper 兼容性及安装方式见 [Paper 入门](https://docs.papermc.io/paper/g
 
 先运行 `java -version` 确认是 Java 25。下面两种方式任选其一。
 
-- **已有开发包**　解压 `FanCraftLobby-0.13.0-dev.zip`，进入解压后的 `lobby/`。从 [GitHub Releases](https://github.com/fanlepian1/FanCraftLobby/releases) 获取时先核对版本，旧预发布包不包含全部新功能。
+- **已有开发包**　解压 `FanCraftLobby-0.14.0-dev.zip`，进入解压后的 `lobby/`。从 [GitHub Releases](https://github.com/fanlepian1/FanCraftLobby/releases) 获取时先核对版本，旧预发布包不包含全部新功能。
 - **要运行仓库当前版本**　如果 Releases 没有对应版本，下载[源码 ZIP](https://github.com/fanlepian1/FanCraftLobby/archive/refs/heads/main.zip) 并解压。在包含 `gradlew` 的目录中，用 JDK 25、curl 和 Node.js 24 构建。首次构建要联网，无需单独安装 Gradle。
 
 Linux / macOS
 
 ```sh
 sh gradlew check assemble stage
-node works/features/release.mjs --v13
+node works/features/release.mjs --v14
 ```
 
 Windows PowerShell
 
 ```powershell
 .\gradlew.bat check assemble stage
-node works/features/release.mjs --v13
+node works/features/release.mjs --v14
 ```
 
-开发包生成在 `build/distributions/`。解压到独立的运行目录，**不要在源码的 lobby/ 里开服**。只需大厅核心时，执行完 Gradle 命令就可以直接把 `build/distributions/FanCraftLobby-0.13.0.jar` 复制到空目录，跳过 Node.js 打包。
+开发包生成在 `build/distributions/`。解压到独立的运行目录，**不要在源码的 lobby/ 里开服**。只需大厅核心时，执行完 Gradle 命令就可以直接把 `build/distributions/FanCraftLobby-0.14.0.jar` 复制到空目录，跳过 Node.js 打包。
 
 ### 2. 在本机启动
 
-打开终端，进入能看到 `FanCraftLobby-0.13.0.jar` 的目录。后续命令都从这个目录执行。
+打开终端，进入能看到 `FanCraftLobby-0.14.0.jar` 的目录。后续命令都从这个目录执行。
 
 ```sh
-java -jar FanCraftLobby-0.13.0.jar --init
-java -jar FanCraftLobby-0.13.0.jar --check
-java -jar FanCraftLobby-0.13.0.jar --world-check
-java -jar FanCraftLobby-0.13.0.jar --local
+java -jar FanCraftLobby-0.14.0.jar --init
+java -jar FanCraftLobby-0.14.0.jar --check
+java -jar FanCraftLobby-0.14.0.jar --world-check
+java -jar FanCraftLobby-0.14.0.jar --local
 ```
 
 依次生成缺失配置、检查配置引用、检查地图、启动本机大厅。前三步应看到 `CONFIG OK` 或 `WORLD OK`。最后等控制台出现 `READY FanCraftLobby` 和 `auth=LOCAL-TEST`。
@@ -74,7 +76,8 @@ java -jar FanCraftLobby-0.13.0.jar --local
 
 1. 右键指南针或点击大厅向导，确认主菜单打开。输入 `/servers` 查看选服页。本机模式没有跨服连接，暂时无法转服属于正常现象。
 2. 输入 `/profile` 查看档案，输入 `/settings` 关闭计分板，重新进服检查设置是否保留。
-3. 在服务端控制台输入 `fcl diagnostics` 查看在线人数和模块状态。输入 `stop` 正常保存并退出。
+3. 输入 `/channel` 查看频道。在控制台执行 `fcl announce guide`，确认收到指南。游戏内输入 `/language en_us` 后再发一次，检查英文版本。输入 `/language auto` 恢复跟随客户端。
+4. 在服务端控制台输入 `fcl diagnostics` 查看在线人数和模块状态。输入 `stop` 正常保存并退出。
 
 ## 从测试平台到自己的大厅
 
@@ -84,7 +87,8 @@ java -jar FanCraftLobby-0.13.0.jar --local
 | 导入原大厅建筑，设置出生点、防掉落和时间 | [世界与保护](wiki/world.md) |
 | 让 NPC、指南针和菜单打开同一选服页 | [交互配置实战](wiki/interactions.md) |
 | 做全息排行榜、计分板和 Tab | [展示系统](wiki/display.md) |
-| 设置管理员、权限组、称号、聊天和玩家命令 | [玩家与权限](wiki/players.md) |
+| 设置管理员、权限组、称号和玩家命令 | [玩家与权限](wiki/players.md) |
+| 配置附近聊天、跨服频道、过滤词、私聊、翻译和定时公告 | [聊天与公告](wiki/messages.md) |
 | 接入 Velocity、Paper、Fabric，开放玩家入口 | [代理和子服部署](wiki/velocity.md) |
 | 安装坐姿、地域查询或第三方扩展 | [扩展管理](wiki/extensions.md) |
 | 热重载、备份、回退、压测 | [日常运维](wiki/operations.md) |

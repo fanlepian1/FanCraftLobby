@@ -319,6 +319,12 @@ public final class Load {
         });
         try(var input=new BufferedReader(new InputStreamReader(System.in))) {
             for(String line;(line=input.readLine())!=null;) {
+                if(acceptance && line.startsWith("chat ")) {
+                    int sequence=Integer.parseInt(line.substring(5));
+                    for(int i=sequence%5;i<bots.size();i+=5) bots.get(i).send(new ClientChatMessagePacket(
+                            "Lobby "+sequence+" @FclProbe0",System.currentTimeMillis(),0,null,0,new BitSet(),(byte)0));
+                    continue;
+                }
                 if(features && line.startsWith("act ")) {
                     var parts=line.split(" ",3);
                     var bot=bots.get(Integer.parseInt(parts[1]));

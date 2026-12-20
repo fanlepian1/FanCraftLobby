@@ -6,10 +6,8 @@ import cn.fancraft.lobby.engine.*;
 import cn.fancraft.lobby.kernel.Sessions;
 import cn.fancraft.lobby.services.*;
 import net.kyori.adventure.sound.Sound;
-import net.kyori.adventure.bossbar.BossBar;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.event.ClickEvent;
-import net.kyori.adventure.title.Title;
 import net.minestom.server.MinecraftServer;
 import net.minestom.server.particle.Particle;
 import net.minestom.server.network.packet.server.play.ParticlePacket;
@@ -40,7 +38,7 @@ import static cn.fancraft.lobby.engine.InteractionService.*;
 final class Gameplay implements AutoCloseable {
     private static final Tag<String> ID=PlayerPanel.ID;
     private static final String FIRST="fcl:action/first_join";
-    private static final List<String> OPTIONS=List.of("sidebar","chat","announcements","sounds","particles","holograms","welcome");
+    private static final List<String> OPTIONS=List.of("private","global","mentions","sidebar","chat","announcements","sounds","particles","holograms","welcome");
     private final Set<UUID> vanished=java.util.concurrent.ConcurrentHashMap.newKeySet();
     private void refreshAll() {
         for (User u:users.values()) {
@@ -86,7 +84,11 @@ final class Gameplay implements AutoCloseable {
         for (var item:program.items().values()) for (String key:item.style().enchantments().keySet())
             if (!ENCHANTS.contains(key)) throw new IllegalArgumentException(item.id()+" 未知附魔 "+key);
         hub.npcs().values().forEach(NpcActor::validate);
-        return new Content(program,hub,FeaturePlan.read(root,program));
+        var features=FeaturePlan.read(root,program);
+        for (var notice:features.messages().notices().values())
+            if (notice.sound()!=null && !REGISTRY.sound(notice.sound()))
+                throw new IllegalArgumentException("公告音效不存在 "+notice.sound());
+        return new Content(program,hub,features);
     }
 
     private final Runnable logDiagnostics;
@@ -101,6 +103,9 @@ final class Gameplay implements AutoCloseable {
     final Scene scene;
     final Network network;
     final Community community;
+    final Bulletins bulletins;
+    Collection<User> audience() { return users.values(); }
+    boolean announce(String name) { return bulletins.broadcast(audience(),name,System.nanoTime()/1_000_000); }
     final Extensions extensions;
     final Displays displays;
     final Pressure pressure=new Pressure();
@@ -125,6 +130,7 @@ final class Gameplay implements AutoCloseable {
         scene=new Scene(world);
         network=new Network(store);
         displays=new Displays(world,content.features());
+        bulletins=new Bulletins(content.features().messages());
         community=new Community(this,content.features());
         extensions=new Extensions(this,!local,config.boot().failureLimit());
         this.tps=tps;
@@ -143,7 +149,12 @@ final class Gameplay implements AutoCloseable {
     int commandCooldown() { return config.commandCooldown(); }
     synchronized void pulse() { if (!closed) {
             scene.pulse(this);
-            for (var user:users.values()) user.panel.pulse();
+            long now=System.nanoTime()/1_000_000;
+            community.relay();
+            for (var user:users.values()) {
+                user.panel.pulse();
+                if (user.active()) user.inbox.pulse(now);
+            }
         } }
     synchronized void labels() {
         if (!closed && labelPulse++%(1<<pressure.level())==0) scene.tick(this,labelTime+=100);
@@ -177,6 +188,8 @@ final class Gameplay implements AutoCloseable {
             views.forEach(Displays.View::invalidate);
             displays.replace(next.features());
         }
+        boolean notices=changed.contains("announcement") || changed.contains("shared");
+        if (notices) bulletins.reload(next.features().messages());
         config=settings;
         if (engine) program=next.program();
         hub=next.hub();
@@ -188,6 +201,7 @@ final class Gameplay implements AutoCloseable {
                 user.engine.replace(program);
                 user.clearBar();
             }
+            if (notices && !engine) user.inbox.clear();
             if (menu) user.panel.replace(hub,engine);
             if (changed.contains("permissions") && !user.allowed("fcl.vanish")) vanished.remove(user.profile.id());
             if (commands) user.player.refreshCommands();
@@ -327,6 +341,7 @@ final class Gameplay implements AutoCloseable {
         boolean refresh=network.tick();
         extensions.tick();
         displays.tick();
+        bulletins.tick(users.values(),System.nanoTime()/1_000_000,java.time.Instant.now());
         for (User user:users.values()) if (user.active()) {
             user.syncAccess();
             user.panel.tick();
@@ -355,7 +370,7 @@ final class Gameplay implements AutoCloseable {
             " returns="+returns+" switches="+switches+" hidden="+users.values().stream().filter(u -> u.visibility.equals("hidden")).count()+
             " vanished="+vanished.size()+" muted="+users.values().stream().filter(u->u.muted).count()+
             " proxyRoles="+users.values().stream().filter(u->!u.remote.isEmpty() && u.access.groups().stream().anyMatch(u.remote::contains)).count()+
-            " badges="+users.values().stream().filter(u->!u.badge().equals("none")).count();
+            " badges="+users.values().stream().filter(u->!u.badge().equals("none")).count()+bulletins.diagnostics()+community.chatStats();
     }
     @Override public synchronized void close() {
         closed=true;
@@ -532,16 +547,17 @@ final class Gameplay implements AutoCloseable {
         private final InteractionService router=new InteractionService();
         private final List<Alarm> alarms=new ArrayList<>();
         private boolean ticking;
-        private BossBar bar;
-        private Runnable dismiss;
-
-        void clearBar() {
-            if (bar==null) return;
-            dismiss.run();
-            if (player.isOnline()) player.hideBossBar(bar);
-            dismiss=null;
-            bar=null;
+        final Bulletins.Inbox inbox=bulletins.new Inbox(this);
+        String channel="local";
+        String language() {
+            if (preference("hub_language") instanceof String code && !code.equals("auto")) return code;
+            var locale=player.getLocale();
+            return locale==null?"":locale.toString().toLowerCase(Locale.ROOT);
         }
+        void save(String key,Object value) {
+            values.write(Variables.Key.parse("player."+key),"set",value,0,now());
+        }
+        void clearBar() { inbox.clear(); }
 
         void close() {
             scene.forget(player,this);
@@ -651,7 +667,7 @@ final class Gameplay implements AutoCloseable {
             refreshVisibility();
             panel.close();
             panel.equip(true);
-            player.sendActionBar(Component.text("玩家可见范围 · "+read("visibility")));
+            inbox.effect("actionbar",Component.text("玩家可见范围 · "+read("visibility")),2500);
             switches++;
             return true;
         }
@@ -703,7 +719,10 @@ final class Gameplay implements AutoCloseable {
                 case "player_last_join" -> profile.lastJoin();
                 case "player_session" -> (System.nanoTime()-connected)/1_000_000_000L;
                 case "player_vanished" -> vanished.contains(profile.id());
-                case "pref_sidebar","pref_chat","pref_announcements","pref_sounds","pref_particles","pref_holograms","pref_welcome" -> option(key.substring(5));
+                case "language" -> language();
+                case "chat_channel" -> channel;
+                case "chat_server" -> config.boot().id();
+                case "pref_private","pref_mentions","pref_global","pref_sidebar","pref_chat","pref_announcements","pref_sounds","pref_particles","pref_holograms","pref_welcome" -> option(key.substring(5));
                 case "last_server" -> profile.lastServer();
                 case "menu_page","menu_pages","menu_search" -> panel==null?null:panel.read(key);
                 case "player_country","player_province","player_city","player_isp" -> extensions.placeholder(player,key);
@@ -748,16 +767,10 @@ final class Gameplay implements AutoCloseable {
                     var parts=target.split(" ",2);
                     return setting(parts[0],parts[1]);
                 }
+                case "notice" -> { return inbox.send(target); }
                 case "message" -> player.sendMessage(text);
-                case "actionbar" -> player.sendActionBar(text);
-                case "title" -> player.showTitle(Title.title(text,Component.empty()));
-                case "subtitle" -> player.showTitle(Title.title(Component.empty(),text));
-                case "bossbar" -> {
-                    clearBar();
-                    bar=BossBar.bossBar(text,1,BossBar.Color.BLUE,BossBar.Overlay.PROGRESS);
-                    dismiss=later(new Engine.Delay(Long.parseLong(target),false),this::clearBar);
-                    player.showBossBar(bar);
-                }
+                case "actionbar","title","subtitle" -> inbox.effect(action,text,3000);
+                case "bossbar" -> inbox.effect(action,text,Long.parseLong(target));
                 case "particle" -> {
                     if (pressure.level()==2) return true;
                     var p=player.getPosition().add(0,1,0);
