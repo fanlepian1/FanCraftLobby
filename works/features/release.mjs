@@ -5,11 +5,12 @@ import {resolve,dirname,join} from 'node:path';
 import {createHash} from 'node:crypto';
 import assert from 'node:assert/strict';
 
-const v10=process.argv.includes('--v10');
+const v101=process.argv.includes('--v101');
+const v10=v101||process.argv.includes('--v10');
 const v09=v10||process.argv.includes('--v09');
 const v08=v09||process.argv.includes('--v08');
 const current=v08||process.argv.includes('--v07');
-const version=v10?'0.10.0':v09?'0.9.0':v08?'0.8.0':current?'0.7.0':'0.6.0', out=resolve('build/distributions');
+const version=v101?'0.10.1':v10?'0.10.0':v09?'0.9.0':v08?'0.8.0':current?'0.7.0':'0.6.0', out=resolve('build/distributions');
 const cache=v08?'cache/acceptance':current?'cache/governance':'cache/features';
 mkdirSync(cache,{recursive:true});
 const staging=mkdtempSync(resolve(cache,'release-'));
@@ -53,7 +54,7 @@ if(current){
   cpSync('works/governance/example',join(staging,'sdk/example'),{recursive:true});
   cpSync('lobby/services/src/main/resources/defaults/configs/security.yml',join(staging,'sdk/security-example.yml'));
 }
-writeFileSync(join(staging,'README.txt'),'FanCraftLobby '+version+' Dev · Java 25 · Minecraft 1.21.11\n先阅读 '+(v10?'docs/28-GUI菜单与物品.md、':'')+(v09?'docs/27-NPC系统.md、':'')+(v08?'docs/26-第八阶段部署与验收.md、':'')+(current?'docs/25-第七阶段运维与扩展.md、':'')+'docs/24-第六阶段大厅功能.md 和 docs/23-第五阶段跨服.md。\n仅部署各端的 JAR。标准大厅在 lobby/ 下，移除不需要的 extensions/*.jar 即可。\nIP2Region 数据库需另行配置。请勿把测试环境的离线登录配置用于生产。\n');
+writeFileSync(join(staging,'README.txt'),'FanCraftLobby '+version+' Dev · Java 25 · Minecraft 1.21.11\n'+(v101?'Fabric 子服桥支持 1.20.1～1.21.11 和 26.1～26.4.1，按游戏版本选择 Java。\n':'')+'先阅读 '+(v101?'docs/29-Fabric多版本桥.md、':'')+(v10?'docs/28-GUI菜单与物品.md、':'')+(v09?'docs/27-NPC系统.md、':'')+(v08?'docs/26-第八阶段部署与验收.md、':'')+(current?'docs/25-第七阶段运维与扩展.md、':'')+'docs/24-第六阶段大厅功能.md 和 docs/23-第五阶段跨服.md。\n仅部署各端的 JAR。标准大厅在 lobby/ 下，移除不需要的 extensions/*.jar 即可。\nIP2Region 数据库需另行配置。请勿把测试环境的离线登录配置用于生产。\n');
 const zip=join(out,'FanCraftLobby-'+version+'-dev.zip');
 execFileSync('jar',['--create','--no-manifest','--file',zip,'-C',staging,'.']);
 console.log('PASS package',zip,results.length,'artifacts');

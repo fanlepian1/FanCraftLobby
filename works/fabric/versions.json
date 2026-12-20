@@ -1,0 +1,127 @@
+{
+  "1.20.1": {
+    "java": 17,
+    "apiVersion": "0.92.13+1.20.1",
+    "sha256": "a3800ddf4f17e659702a3dd3df7cf8422d7362be257bbe56770b530487f682ca"
+  },
+  "1.20.2": {
+    "java": 17,
+    "apiVersion": "0.91.6+1.20.2",
+    "sha256": "f907f05b8ecdc0f33e48a79eddc33748cf97d00083185ea3cb452bb3b2e11d19"
+  },
+  "1.20.3": {
+    "java": 17,
+    "apiVersion": "0.91.1+1.20.3",
+    "sha256": "2c7343ccfc5febd948b2dd4e16a36652be0dfc56dd29156459dd13010624d6f7"
+  },
+  "1.20.4": {
+    "java": 17,
+    "apiVersion": "0.97.3+1.20.4",
+    "sha256": "5c11c93b21e0fbcd83dd11c6059479143f3d422bceac4153c3e55806ba9371f1"
+  },
+  "1.20.5": {
+    "java": 21,
+    "apiVersion": "0.97.8+1.20.5",
+    "sha256": "3c735640c97fbf054b9ff279c1798361c3bc8f65427b6813c8170c074099aacb"
+  },
+  "1.20.6": {
+    "java": 21,
+    "apiVersion": "0.100.8+1.20.6",
+    "sha256": "ef0da4eca8aa731469dde63dbee451bc6b0d5814bc140c747a7029b9bb2a8cef"
+  },
+  "1.21": {
+    "java": 21,
+    "apiVersion": "0.102.0+1.21",
+    "sha256": "7ec0e5a11e77957fe1ed0328487921a8211bb7eace14298cd74635bec61a3f26"
+  },
+  "1.21.1": {
+    "java": 21,
+    "apiVersion": "0.116.19+1.21.1",
+    "sha256": "45eaea339da225d036151f1781566fd57359679f565e4677e040e448617db86d"
+  },
+  "1.21.2": {
+    "java": 21,
+    "apiVersion": "0.106.1+1.21.2",
+    "sha256": "d306e1cf9348bc13292bbdcec19a417a50d6dc538121eec02d10704e6b9e2ee8"
+  },
+  "1.21.3": {
+    "java": 21,
+    "apiVersion": "0.114.1+1.21.3",
+    "sha256": "357a4fe24c7a7248320d2099b8567b65fd2f4271a3faf9c7f369dd2c18ab4157"
+  },
+  "1.21.4": {
+    "java": 21,
+    "apiVersion": "0.119.4+1.21.4",
+    "sha256": "d183bacb845167f09264c2f90322b7ecffe8826debda6f60e597889264bef4af"
+  },
+  "1.21.5": {
+    "java": 21,
+    "apiVersion": "0.128.2+1.21.5",
+    "sha256": "a82fd00827206e911936ed1e0ceaec6eb55d061ca5d3c5d63c7f0031426d29ae"
+  },
+  "1.21.6": {
+    "java": 21,
+    "apiVersion": "0.128.2+1.21.6",
+    "sha256": "6e1d4547d7debd18da80532e561f02f167545219516af5b63c8a803a8f09822f"
+  },
+  "1.21.7": {
+    "java": 21,
+    "apiVersion": "0.129.0+1.21.7",
+    "sha256": "db5f16fe1aa577f46d363bf8d7a97054249f0962d82d0ef18d19ca4d5e162768"
+  },
+  "1.21.8": {
+    "java": 21,
+    "apiVersion": "0.136.1+1.21.8",
+    "sha256": "24c2c9c7fa1f969982ddf142a5f17b356b88a5eb1cb1ece9c287a588f3451233"
+  },
+  "1.21.9": {
+    "java": 21,
+    "apiVersion": "0.134.1+1.21.9",
+    "sha256": "43e7bf24789b5d841690d942efc274478a50fbfd943e8838f8fbc4de8162a970"
+  },
+  "1.21.10": {
+    "java": 21,
+    "apiVersion": "0.138.4+1.21.10",
+    "sha256": "4dd5d07067d5cf3e874d2780806c3da223819d39b28d6296c1005a36f2d0a5e4"
+  },
+  "1.21.11": {
+    "java": 21,
+    "apiVersion": "0.141.7+1.21.11",
+    "sha256": "63bcf20cf433fd6eade427be0303827b0b84c2bc48669a40037276c5e339c6be"
+  },
+  "26.1": {
+    "java": 25,
+    "apiVersion": "0.145.1+26.1",
+    "sha256": "f80ee0909d820649d5b1b31c74f2ebd503530a0ed163447a4a5779b9fbe8716e"
+  },
+  "26.1.1": {
+    "java": 25,
+    "apiVersion": "0.145.4+26.1.1",
+    "sha256": "e4f2cb1d89efb61896eb407c3c02a46d4931e5aad64350e2d8ba2981e3f95a79"
+  },
+  "26.1.2": {
+    "java": 25,
+    "apiVersion": "0.155.5+26.1.2",
+    "sha256": "3cc16f548efd65e5adfd3e842f46ae927ee87cd01e702fad890c3975209395bd"
+  },
+  "26.2": {
+    "java": 25,
+    "apiVersion": "0.161.2+26.2",
+    "sha256": "4bedc5106b3d27aa77f55a2c496249279e8051ce206935a7e30dba2c9bac040f"
+  },
+  "26.3": {
+    "java": 25,
+    "apiVersion": "0.170.0+26.3",
+    "sha256": "b09d2387498d66f1abaf68a88ad7d26e9f59d2a3eb75e6f7c4cd25b4972ce63b"
+  },
+  "26.4": {
+    "java": 25,
+    "apiVersion": "0.169.4+26.4",
+    "sha256": "789eaeb483dc47eb26946550e3df675c44051d92f7c5d1658a585e9c5fcc29a7"
+  },
+  "26.4.1": {
+    "java": 25,
+    "apiVersion": "0.170.0+26.4.1",
+    "sha256": "649df19056da119fea75615b92ec2d33998c3cec23c519c0c7c7feb1a30b9af1"
+  }
+}

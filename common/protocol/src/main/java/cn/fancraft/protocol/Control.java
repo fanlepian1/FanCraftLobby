@@ -10,8 +10,11 @@ import org.java_websocket.handshake.ServerHandshake;
 
 /** One node, one authenticated connection. No retransmission of transfer requests. */
 public final class Control implements AutoCloseable {
-    private final ScheduledExecutorService worker=Executors.newSingleThreadScheduledExecutor(
-            Thread.ofPlatform().daemon().name("fcl-control").factory());
+    private final ScheduledExecutorService worker=Executors.newSingleThreadScheduledExecutor(task -> {
+        var thread=new Thread(task,"fcl-control");
+        thread.setDaemon(true);
+        return thread;
+    });
     private final URI address;
     private final Map<String,String> headers;
     private final Supplier<Sample> sample;

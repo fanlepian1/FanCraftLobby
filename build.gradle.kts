@@ -1,7 +1,7 @@
 plugins { base }
 
 group = "cn.fancraft"
-version = "0.10.0"
+version = "0.10.1"
 val adapters = listOf(project(":velocity"), project(":bridge:paper"), project(":bridge:fabric"))
 val protocol = project(":common:protocol")
 val official = listOf(project(":extensions:gsit"),project(":extensions:ip2region"))
@@ -26,6 +26,14 @@ configure(core) {
         jvmArgs("--enable-native-access=ALL-UNNAMED")
     }
     dependencyLocking { lockAllConfigurations() }
+}
+// The Fabric bridge embeds protocol classes. Both must load on 1.20.1's Java 17 VM.
+configure(listOf(protocol,project(":bridge:fabric"))) {
+    extensions.configure<JavaPluginExtension> {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
+    tasks.named<JavaCompile>("compileJava") { options.release.set(17) }
 }
 tasks.named("check") { dependsOn(core.map { it.tasks.named("check") }) }
 tasks.named("assemble") { dependsOn(":lobby:bootstrap:serverJar") }
