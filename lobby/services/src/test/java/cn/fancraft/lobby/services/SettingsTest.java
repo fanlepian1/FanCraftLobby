@@ -49,4 +49,48 @@ class SettingsTest {
         Files.writeString(file,content.replace(admin.toString(),"0-0-0-0-1"));
         assertThrows(IllegalArgumentException.class,() -> Settings.read(root));
     }
+    @Test void groupInheritanceDeniesAndProxyOptIn() throws Exception {
+        Settings.initialize(root);
+        UUID admin=UUID.randomUUID(), user=UUID.randomUUID();
+        Path file=root.resolve("configs/permissions.yml");
+        String source="""
+                config-version: 1
+                administrators: ["%s"]
+                default-permissions: [fcl.fly]
+                default-groups: [visitor]
+                groups:
+                  visitor: {allow: [fcl.help]}
+                  member: {allow: [fcl.home], deny: [fcl.fly]}
+                  vip: {inherits: [member], weight: 10, allow: [fcl.fly], prefix: "+", proxy: true}
+                  staff: {inherits: [vip], weight: 20, allow: [fcl.staff]}
+                members:
+                  "%s": [staff]
+                titles:
+                  star: {text: "★", permission: fcl.home}
+                """.formatted(admin,user);
+        Files.writeString(file,source);
+        var roles=Settings.read(root).permissions();
+        assertTrue(roles.allowed(admin,"fcl.staff"));
+        assertTrue(roles.allowed(user,"fcl.home"));
+        assertFalse(roles.allowed(user,"fcl.fly"));
+        assertEquals("staff",roles.access(user,false,Set.of()).primary());
+        var local=roles.access(user,true,Set.of("vip"));
+        assertEquals(Set.of("visitor"),local.groups());
+        assertFalse(local.allowed("fcl.staff"));
+        assertFalse(roles.access(admin,true,Set.of()).admin());
+        var guest=UUID.randomUUID();
+        var proxy=roles.access(guest,false,Set.of("staff","vip","unknown"));
+        assertTrue(proxy.allowed("fcl.home"));
+        assertTrue(proxy.allowed("fcl.help"));
+        assertFalse(proxy.allowed("fcl.staff"));
+        assertFalse(roles.allowed(guest,"fcl.home"));
+        assertEquals("+",proxy.prefix());
+        for (String bad:List.of(source.replace("[member]","[staff]"),source.replace("[member]","[missing]"),
+                source.replace("fcl.staff","fcl.*"),source.replace("proxy: true","proxy: 1"),
+                source.replace(user.toString(),"bad-id"),source.replace("[visitor]","[missing]"),
+                source.replace("star:","none:"),source.replace("weight: 10","weight: 10001"))) {
+            Files.writeString(file,bad);
+            assertThrows(IllegalArgumentException.class,()->Settings.read(root));
+        }
+    }
 }

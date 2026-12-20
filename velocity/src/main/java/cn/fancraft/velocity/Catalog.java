@@ -8,7 +8,7 @@ import org.yaml.snakeyaml.*;
 import org.yaml.snakeyaml.constructor.SafeConstructor;
 import static cn.fancraft.protocol.Wire.*;
 
-record Catalog(int port,String lobby,List<String> waiting,int timeout,Map<String,Node> nodes) {
+record Catalog(int port,String lobby,List<String> waiting,int timeout,Map<String,Node> nodes,Set<String> permissionGroups) {
     static Catalog load(ProxyServer proxy,Path root) throws IOException {
         Files.createDirectories(root);
         Path file=root.resolve("servers.yml");
@@ -54,7 +54,12 @@ record Catalog(int port,String lobby,List<String> waiting,int timeout,Map<String
                     field(groups,group,""),policy,s.containsKey("maintenance") && (boolean)s.get("maintenance"));
             nodes.put(key,new Node(config,hub?"lobby":"bridge",token));
         }
-        return new Catalog(port,main,waiting,timeout,Collections.unmodifiableMap(nodes));
+        var roles=new HashSet<String>();
+        for (Object value:(List<?>)cfg.getOrDefault("permission-groups",List.of())) {
+            if (!(value instanceof String name) || !name.matches("[a-z][a-z0-9_-]{0,23}") ||
+                    !roles.add(name) || roles.size()>8) throw new IllegalArgumentException("permission-groups 无效");
+        }
+        return new Catalog(port,main,waiting,timeout,Collections.unmodifiableMap(nodes),Set.copyOf(roles));
     }
     private static String field(Map<?,?> map,String key,String fallback) {
         if (!map.containsKey(key)) return fallback;

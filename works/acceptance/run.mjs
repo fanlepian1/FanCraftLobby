@@ -33,6 +33,16 @@ console.log(cwd);
 const begin=performance.now();
 stage(env,o.map??o.fixture,o.spawn?.split(',').map(Number));
 if(o.dynamic){
+  write('configs/permissions.yml',`config-version: 1
+administrators: []
+default-permissions: []
+groups:
+  member: {allow: [fcl.cosmetic.star]}
+  supporter: {weight: 20, inherits: [member], prefix: "VIP "}
+default-groups: [supporter]
+titles:
+  star: {text: "Star ", permission: fcl.cosmetic.star}
+`);
   write('modules/shared/flow.yml',`config-version: 1
 derived:
   opened: {op: coalesce, args: [{read: var_session_windows}, 0]}
@@ -40,6 +50,10 @@ derived:
 conditions:
   fcl:condition/live: {type: compare, key: server_online, op: ge, value: 1}
 actions:
+  fcl:action/first_join:
+    - {type: preference, key: badge, value: star}
+    - {type: preference, key: sounds, value: "off"}
+    - "message:%welcome%"
   fcl:action/window:
     condition: fcl:condition/live
     steps:
@@ -61,7 +75,7 @@ items:
     lines:
       - {frames: ["FanCraft ${id}", "Welcome ${id}"], refresh: 1s}
       - "Online %server_online%"
-      - "Hello %player_name%"
+      - "Hello %player_title%%player_name% · %player_group%"
       - ${+id<2?'{text: "%rank_name% %rank_value%", rank: {source: visits}}':'"Max %server_max%"'}`));
   const file='staging/test/modules/npc/config.yml';
   write(file,read(file).replace(/    type: mannequin/g,
@@ -78,12 +92,13 @@ write('configs/network.yml','config-version: 1\nport: '+port+'\n');
 write('configs/performance.yml',read('configs/performance.yml').replace('chunk-view-distance: 3','chunk-view-distance: '+view));
 const world=cli('--world-apply','test');
 assert.match(world,/WORLD OK .*npc=25 holograms=20 menus=5/);
-const meta={dynamic:!!o.dynamic,version:'0.12.0',jarSHA256:sha(jar),clientSHA256:sha(client),
+const meta={dynamic:!!o.dynamic,version:'0.13.0',jarSHA256:sha(jar),clientSHA256:sha(client),
   start:new Date().toISOString(),platform:process.platform,kernel:os.release(),cpu:os.cpus()[0]?.model,
   availableProcessors:os.availableParallelism(),totalMemory:os.totalmem(),gc,view,seconds,warmup,flags,
   java:execFileSync(java,['--version'],{encoding:'utf8'}).split(/\r?\n/)[0],auth:'local loopback',protocol:'1.21.11',
   map:o.map?'external copy':'replacement fixture',scene:world.trim().split(' source=').pop(),
   preflightMs:Math.round(performance.now()-begin),extensions:o.bare?[]:['GSit','IP2Region'],xdb,
+  playerWorkload:o.dynamic?'inherited group, first join, persistent badge and sounds preference':null,
   displayWorkload:o.dynamic?'20 animated, 20 personal, 2 visits ranking lines':null,guiAnimation:!!o.dynamic, engineWorkload:o.dynamic?'menu open, condition, session TTL, derived count, parameterized call, global add':null, workload:'15 mannequin + 10 villager, 20x4 holograms, 5x54 menus, 5 hotbar, 10 scoreboard lines and dynamic Tab'};
 if(process.platform==='linux') meta.os=readFileSync('/etc/os-release','utf8').match(/^PRETTY_NAME=(.+)$/m)?.[1];
 function save(){write('run.json',JSON.stringify(meta,null,2)+'\n')}
@@ -186,13 +201,14 @@ try {
     await hold(n===50?'warmup':'ramp',n,n===50?warmup:3);
   }
   const steady=await hold('steady',50,seconds);
-  if(o.dynamic) assert(steady.npcTurns>0 && steady.npcFrames>0);
+  if(o.dynamic) { assert(steady.npcTurns>0 && steady.npcFrames>0);assert.equal(steady.badges,50); }
   await population(30);
   await population(50);
-  await hold('rejoin',50,4);
+  const rejoined=await hold('rejoin',50,4);
+  if(o.dynamic) assert.equal(rejoined.badges,50);
   await population(0);
   const end=await hold('cooldown',0,18);
-  assert.equal(end.menus,0);assert.equal(end.pending,0);assert.equal(end.boards,0);assert.equal(end.holoViews,0);
+  assert.equal(end.menus,0);assert.equal(end.pending,0);assert.equal(end.boards,0);assert.equal(end.holoViews,0);assert.equal(end.badges,0);
   bots.stdin.end();
   server.send('stop');
   for(const child of children) assert.equal(await Promise.race([child.done,sleep(20000,-1,{ref:false})]),0);

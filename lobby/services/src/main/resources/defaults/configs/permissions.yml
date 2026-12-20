@@ -4,3 +4,4 @@ config-version: 1
 administrators: []
 # 默认精确授权的节点列表，例 ["fcl.status"]。不支持通配符。可重载。
 default-permissions: []
+# 可选字段 groups、default-groups、members 和 titles 见 docs/32-玩家管理与权限.md。

@@ -20,7 +20,7 @@ public record FeaturePlan(Clock clock,DisplayPlan.Board board,DisplayPlan.Tab ta
         }
     }
     public record Chat(String mode,String permission,int length,int delay,int repeat,Template format,Template hover,
-                       String click,Program.Rule condition,Template join,Template quit) {}
+                       String click,Program.Rule condition,Template first,Template join,Template quit) {}
     public record Route(String name,List<String> aliases,String permission,String action,String argument,
                         int cooldown,int delay,boolean cancelOnMove,boolean hidden,Program.Rule condition) {}
     private static int integer(Fields f,String key,int min,int max) {
@@ -54,11 +54,12 @@ public record FeaturePlan(Clock clock,DisplayPlan.Board board,DisplayPlan.Tab ta
                 integer(c,"max-length",1,256),integer(c,"cooldown-ms",0,60000),
                 integer(c,"repeat-ms",0,300000),new Template(format),new Template(c.string("hover")),click,
                 c.has("condition")?conditions.compile(c.take("condition"),0):null,
+                c.has("first-join")?new Template(c.string("first-join")):null,
                 c.has("join")?new Template(c.string("join")):null,c.has("quit")?new Template(c.string("quit")):null);
         c.done();
         Fields commands=section(root,"command");
         var names=new HashSet<>(List.of("spawn","menu","show","hide","visibility","fcl","fancraftlobby","scoreboard",
-                "sit","lay","crawl","spin","ride","ipinfo","fclretry","server"));
+                "profile","settings","badge","vanish","playerctl","sit","lay","crawl","spin","ride","ipinfo","fclretry","server"));
         Map<String,Route> routes=new LinkedHashMap<>();
         for (Object entry:commands.list("routes")) {
             Fields f=new Fields(entry,"command/routes");

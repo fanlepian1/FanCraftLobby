@@ -24,4 +24,16 @@ class NetworkTest {
         assertEquals("READY",Network.value(d,"server_a_access"));
         assertNull(Network.value(d,"server_missing_access"));
     }
+    @Test void permissionSnapshotsAreImmutableBoundedAndOptional() {
+        UUID player=UUID.randomUUID(),generation=UUID.randomUUID();
+        var grants=new HashSet<>(Set.of("vip"));
+        var directory=new Directory(generation,1,List.of(),Map.of(player,grants));
+        grants.clear();
+        assertEquals(Set.of("vip"),decode(encode(directory),Directory.class).roles().get(player));
+        var old=decode("{\"generation\":\""+generation+"\",\"online\":1,\"servers\":[]}",Directory.class);
+        assertTrue(old.roles().isEmpty());
+        assertThrows(IllegalArgumentException.class,()->new Directory(generation,1,List.of(),Map.of(player,Set.of("*"))));
+        assertThrows(IllegalArgumentException.class,()->new Directory(generation,1,List.of(),
+                Map.of(player,Set.of("a","b","c","d","e","f","g","h","i"))));
+    }
 }

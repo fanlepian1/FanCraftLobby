@@ -30,6 +30,10 @@ final class Network implements AutoCloseable {
         var data=snapshot;
         return data!=null && fresh(data.time(),System.currentTimeMillis(),TTL)?data:null;
     }
+    Set<String> groups(UUID player) {
+        var data=current();
+        return data==null?Set.of():data.directory().roles().getOrDefault(player,Set.of());
+    }
     boolean tick() {
         for (Result r;(r=results.poll())!=null;) {
             Pending active=pending.get(r.player());

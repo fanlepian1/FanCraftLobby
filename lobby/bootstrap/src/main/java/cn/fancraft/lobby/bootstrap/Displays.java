@@ -242,7 +242,7 @@ final class Displays {
             int order=subjects.size();
             for (var subject:subjects) {
                 var target=subject.player;
-                boolean listed=target==player?cfg.self():!cfg.visibility()||user.visible(target);
+                boolean listed=target==player?cfg.self():user.canSee(target) && (!cfg.visibility()||user.visible(target));
                 Component display=listed?subject.name:null;
                 int position=listed?order--:0;
                 var prev=rows.get(target.getUuid());

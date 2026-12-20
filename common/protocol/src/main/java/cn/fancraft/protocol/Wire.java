@@ -38,8 +38,22 @@ public final class Wire {
                         long pingAt,long measuredAt,Sample metrics) {
         public Integer slots() { return online==null || max==null?null:Math.max(0,max-online); }
     }
-    public record Directory(UUID generation,int online,List<Entry> servers) {
-        public Directory { servers=List.copyOf(servers); Objects.requireNonNull(generation); }
+    public record Directory(UUID generation,int online,List<Entry> servers,Map<UUID,Set<String>> roles) {
+        public Directory(UUID generation,int online,List<Entry> servers) { this(generation,online,servers,Map.of()); }
+        public Directory {
+            servers=List.copyOf(servers);
+            Objects.requireNonNull(generation);
+            var copy=new HashMap<UUID,Set<String>>();
+            if (roles!=null) {
+                if (roles.size()>50) throw new IllegalArgumentException("权限快照超限");
+                roles.forEach((id,names)->{
+                    if (names.size()>8 || names.stream().anyMatch(s->!s.matches("[a-z][a-z0-9_-]{0,23}")))
+                        throw new IllegalArgumentException("权限组无效");
+                    copy.put(id,Set.copyOf(names));
+                });
+            }
+            roles=Map.copyOf(copy);
+        }
     }
     public record Request(UUID generation,UUID request,UUID player,String target,long time) {
         public Request {

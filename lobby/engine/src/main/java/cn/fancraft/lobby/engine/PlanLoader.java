@@ -376,10 +376,18 @@ public final class PlanLoader {
                 if (type.equals("open-menu")) menuTargets.add(target);
                 yield run -> run.deliver(type,target,null);
             }
+            case "preference" -> {
+                String key=f.string("key"),value=f.or("value","toggle");
+                if (!Set.of("sidebar","chat","announcements","sounds","particles","holograms","welcome","badge","visibility").contains(key)
+                        || !(key.equals("badge")?value.matches("[a-z][a-z0-9_-]{0,23}"):
+                        key.equals("visibility")?Set.of("all","admins","hidden","toggle").contains(value):
+                        Set.of("on","off","toggle").contains(value))) throw f.bad("无效玩家偏好");
+                yield run->run.deliver(type,key+" "+value,null);
+            }
             case "close-menu","spawn","visibility","menu-back" -> run -> run.deliver(type,null,null);
             default -> throw f.bad("未知或未授权动作 "+type);
         };
-        boolean effect=Set.of("give","remove","connect","open-menu","teleport","spawn","menu-back","visibility",
+        boolean effect=Set.of("preference","give","remove","connect","open-menu","teleport","spawn","menu-back","visibility",
                 "extension","player-command","console-command","proxy-command","broadcast").contains(type);
         var yes=effect && f.has("on-success")?steps(f.take("on-success"),depth+1):null;
         var no=effect && f.has("on-rejected")?steps(f.take("on-rejected"),depth+1):null;

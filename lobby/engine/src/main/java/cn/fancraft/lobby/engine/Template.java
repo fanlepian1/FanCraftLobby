@@ -12,6 +12,9 @@ import java.util.regex.Pattern;
 public final class Template {
     private static final Pattern TOKEN=Pattern.compile("%([a-zA-Z][a-zA-Z0-9_.:-]{0,79})%");
     private static final Set<String> BUILTINS=Set.of("player_name","player_uuid","player_ping","player_version",
+            "player_group","player_groups","player_prefix","player_suffix","player_title","player_title_id",
+            "player_session","player_first_join","player_last_join","player_new","player_vanished",
+            "pref_sidebar","pref_chat","pref_announcements","pref_sounds","pref_particles","pref_holograms","pref_welcome",
             "player_visits","player_playtime","server_online","server_max","server_tps","memory_used","menu_page","menu_pages","menu_search","rank_position","rank_name","rank_value","hologram_page","hologram_pages",
             "welcome","interactions","action_group","action_source","repeat_index","sneaking","on_ground","health","menu_open","player_mode","hand","world","x","y","z","player_city","network_online","visibility");
     // MiniMessage gradients can produce distinct component objects on successive parses.

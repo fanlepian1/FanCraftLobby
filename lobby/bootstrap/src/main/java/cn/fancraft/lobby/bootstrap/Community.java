@@ -40,6 +40,12 @@ final class Community implements AutoCloseable {
             u.view.board();
             p.sendMessage(on?"计分板已开启":"计分板已关闭");
         }));
+        for (String command:List.of("profile","settings","badge","vanish","playerctl"))
+            fixed.add(register(command,List.of(),switch(command) {
+                case "vanish" -> "fcl.vanish";
+                case "playerctl" -> "fcl.players.manage";
+                default -> null;
+            },false,(p,args)->host.current(p).control(command,args)));
         replace(plan);
     }
     void update(FeaturePlan next,Set<String> changed) {
@@ -178,12 +184,12 @@ final class Community implements AutoCloseable {
         });
     }
     void announce(Player p,Gameplay.User user,boolean joined) {
-        var template=joined?plan.chat().join():plan.chat().quit();
+        var template=joined?(user.first() && plan.chat().first()!=null?plan.chat().first():plan.chat().join()):plan.chat().quit();
         if (template==null || !plan.chat().mode().equals("local") || user.allowed("fcl.chat.silent")) return;
         var text=user.render(template);
         for (var viewer:MinecraftServer.getConnectionManager().getOnlinePlayers()) {
             var other=host.current(viewer);
-            if (other!=null && viewer!=p && other.visible(p)) viewer.sendMessage(text);
+            if (other!=null && viewer!=p && other.visible(p) && other.option("announcements")) viewer.sendMessage(text);
         }
     }
     void chat(PlayerChatEvent event) {
@@ -192,7 +198,7 @@ final class Community implements AutoCloseable {
         var chat=plan.chat();
         event.setCancelled(true);
         if (user==null || chat.mode().equals("proxy")) return;
-        if (chat.mode().equals("off") || !user.matches(chat.condition(),null,event.getRawMessage().strip())
+        if (user.muted || !user.option("chat") || chat.mode().equals("off") || !user.matches(chat.condition(),null,event.getRawMessage().strip())
                 || chat.permission()!=null && !user.allowed(chat.permission())) {
             p.sendMessage("当前不能发言。"); return;
         }
@@ -212,6 +218,10 @@ final class Community implements AutoCloseable {
         state.previous=key;
         Component name=Component.text(p.getUsername()).hoverEvent(user.render(chat.hover()));
         if (!chat.click().isEmpty()) name=name.clickEvent(ClickEvent.suggestCommand(chat.click().replace("%player_name%",p.getUsername())));
+        event.getRecipients().removeIf(viewer->{
+            var other=host.current(viewer);
+            return other==null || !other.option("chat") || !other.canSee(p);
+        });
         event.setFormattedMessage(user.chat(chat.format(),text,name));
         delivered++;
         event.setCancelled(false);

@@ -4,7 +4,7 @@ import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.util.*;
-import java.util.function.IntSupplier;
+import com.velocitypowered.api.proxy.ProxyServer;
 import org.java_websocket.WebSocket;
 import org.java_websocket.handshake.ClientHandshake;
 import org.java_websocket.server.WebSocketServer;
@@ -14,7 +14,7 @@ import static cn.fancraft.protocol.Wire.*;
 /** Loopback listener. Terminate WSS on the same machine for remote nodes. */
 final class Gateway extends WebSocketServer {
     private final Catalog config;
-    private final IntSupplier count;
+    private final ProxyServer proxy;
     private final Logger log;
     private final Map<String,Peer> peers=new HashMap<>();
     private record Receipt(long time,Result result) {}
@@ -26,10 +26,10 @@ final class Gateway extends WebSocketServer {
         long received,sent,seen=System.currentTimeMillis();
         Peer(WebSocket socket,Node node) { this.socket=socket; this.node=node; }
     }
-    Gateway(Catalog config,IntSupplier count,Logger log) {
+    Gateway(Catalog config,ProxyServer proxy,Logger log) {
         super(new InetSocketAddress("127.0.0.1",config.port()),1,List.of(draft()));
         this.config=config;
-        this.count=count;
+        this.proxy=proxy;
         this.log=log;
         setConnectionLostTimeout(15);
     }
@@ -102,13 +102,32 @@ final class Gateway extends WebSocketServer {
         while (!receipts.isEmpty() && now-receipts.getFirst().time()>13000) receipts.removeFirst();
         for (var p:List.copyOf(peers.values())) if (now-p.seen>TTL) p.socket.close(1008);
     }
+    private Map<UUID,Set<String>> roles(String lobby) {
+        if (config.permissionGroups().isEmpty()) return Map.of();
+        var result=new HashMap<UUID,Set<String>>();
+        var server=proxy.getServer(lobby).orElse(null);
+        if (server==null) return Map.of();
+        for (var player:server.getPlayersConnected()) {
+            if (player.getCurrentServer().filter(c->c.getServer().equals(server)).isEmpty()) continue;
+            var granted=new HashSet<String>();
+            for (String group:config.permissionGroups())
+                if (player.hasPermission("fcl.group."+group)) granted.add(group);
+            if (!granted.isEmpty()) result.put(player.getUniqueId(),granted);
+            if (result.size()>50) return Map.of();
+        }
+        return result;
+    }
     private void send(Peer p,Result result) {
         long now=System.currentTimeMillis();
         Directory directory=null;
         if (p.node.role.equals("lobby") && result==null) {
             var list=config.nodes().values().stream().filter(n -> n.config.visible())
                     .sorted(Comparator.comparingInt(n -> n.config.order())).map(n -> n.view(now)).toList();
-            directory=new Directory(p.generation,count.getAsInt(),list);
+            try { directory=new Directory(p.generation,proxy.getPlayerCount(),list,roles(p.node.config.id())); }
+            catch (RuntimeException error) {
+                log.warn("CONTROL permission snapshot unavailable");
+                directory=new Directory(p.generation,proxy.getPlayerCount(),list);
+            }
         }
         try { p.socket.send(encode(new Update(++p.sent,now,directory,result))); }
         catch (RuntimeException e) { p.socket.close(1011); }

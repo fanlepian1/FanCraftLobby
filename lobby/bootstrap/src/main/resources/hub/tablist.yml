@@ -5,4 +5,4 @@ follow-visibility: true
 show-self: true
 headers: ["<gold><bold>FanCraft</bold> <white>· 主大厅"]
 footers: ["<gray>大厅 <aqua>%server_online%/%server_max% <dark_gray>│ <gray>全网 <aqua>%network_online%"]
-name: "<white>%player_name% <gray>· %player_ping%ms"
+name: "<white>%player_prefix%%player_title%%player_name%%player_suffix% <gray>· %player_ping%ms"

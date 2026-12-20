@@ -13,7 +13,8 @@ const fixtureArg=process.argv.find(arg=>arg.startsWith('--fixture='));
 const fixture=fixtureArg?resolve(fixtureArg.slice(10),'region'):null;
 process.chdir('cache/network');
 const read=p=>readFileSync(p,'utf8'), write=writeFileSync;
-const v12=process.argv.includes('--v12');
+const v13=process.argv.includes('--v13');
+const v12=v13||process.argv.includes('--v12');
 const v11=v12||process.argv.includes('--v11');
 const v101=v11||process.argv.includes('--v101');
 const v10=v101||process.argv.includes('--v10');
@@ -21,7 +22,7 @@ const v09=v10||process.argv.includes('--v09');
 const v08=v09||process.argv.includes('--v08');
 const v07=v08||process.argv.includes('--v07');
 const v06=v07||process.argv.includes('--v06');
-const release=v12?'0.12.0':v11?'0.11.0':v101?'0.10.1':v10?'0.10.0':v09?'0.9.0':v08?'0.8.0':v07?'0.7.0':'0.6.0';
+const release=v13?'0.13.0':v12?'0.12.0':v11?'0.11.0':v101?'0.10.1':v10?'0.10.0':v09?'0.9.0':v08?'0.8.0':v07?'0.7.0':'0.6.0';
 const jar=name=>dist+'/FanCraft'+name+(v06?'-'+release+'.jar':'-0.5.0.jar');
 const random=()=>randomBytes(32).toString('hex');
 const secret=random(), nodes=['lobby','waiting','survival','fabric'], ports={}, tokens={};
@@ -71,6 +72,21 @@ write('proxy/velocity.toml',read('default-velocity.toml')
  .replace(/\[servers\][\s\S]*?\[advanced\]/,'[servers]\n'+nodes.map(n=>n+' = "127.0.0.1:'+ports[n]+'"').join('\n')+'\ntry = ["lobby"]\n[forced-hosts]\n[advanced]'));
 write('proxy/plugins/fancraft/servers.yml',read('../../velocity/src/main/resources/servers.yml')
  .replace('25580',ports.control).replace('waiting: []','waiting: [waiting]').replace('order: 2, bridge: AUTO','order: 2, bridge: REQUIRED'));
+const probe='proxy/plugins/PermissionProbe.jar', markerFile='proxy/grant-probe';
+if(v13){
+  assert(!existsSync(probe) && !existsSync(markerFile));
+  mkdirSync('probe',{recursive:true});
+  execFileSync('javac',['-proc:none','-cp','velocity.jar','-d','probe','../../works/players/PermissionProbe.java']);
+  write('probe/velocity-plugin.json',JSON.stringify({id:'permissionprobe',name:'PermissionProbe',version:'1',main:'fixture.PermissionProbe'}));
+  const servers='proxy/plugins/fancraft/servers.yml';
+  write(servers,read(servers).replace('permission-groups: []','permission-groups: [probe]'));
+  write('lobby/configs/permissions.yml',`config-version: 1
+administrators: []
+default-permissions: []
+groups:
+  probe: {proxy: true, allow: [fcl.test.probe]}
+`);
+}
 function run(key,args,env={},cwd=key){
   const proc=spawn('java',['-XX:ActiveProcessorCount=2','-XX:+UseSerialGC','-Xmx'+(['paper','fabric'].includes(key)?'750m':'256m'),...args],
     {cwd,env:{...process.env,...env},windowsHide:true});
@@ -138,6 +154,7 @@ try {
     assert.match(result,/WORLD OK/);
     console.log('PASS Anvil',result.match(/digest=[0-9a-f]{64}/)[0]);
   }
+  if(v13) execFileSync('jar',['cf',probe,'-C','probe','.']);
   const proxy=run('proxy',['-jar','../velocity.jar'],tokens);
   await proxy.wait(/CONTROL ready/);
   let main=hub('lobby');
@@ -192,6 +209,13 @@ try {
   const client=run('client',['-cp',clients,'cn.fancraft.bench.Load',String(ports.proxy),'--network'],{},'.');
   client.say('1');
   await client.wait(/spawn /,15000);
+  if(v13){
+    write(markerFile,'test');
+    await diagnostics(/engineUsers=1 .*proxyRoles=1/);
+    unlinkSync(markerFile);
+    await diagnostics(/engineUsers=1 .*proxyRoles=0/);
+    console.log('PASS Velocity role grant and live revocation');
+  }
   async function click(key){
     for(const action of ['menu','servers']){
       const mark=client.output.length;
@@ -267,5 +291,5 @@ try {
     gate.close();
     for(const socket of sockets) socket.destroy();
   }
-  try {await Promise.all(children.reverse().map(p=>p.stop()));} finally {restoreWorld?.()}
+  try {await Promise.all(children.reverse().map(p=>p.stop()));} finally {restoreWorld?.();if(v13) for(const path of [probe,markerFile]) if(existsSync(path)) unlinkSync(path)}
 }

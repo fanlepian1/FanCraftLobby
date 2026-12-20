@@ -39,6 +39,15 @@ import static cn.fancraft.lobby.engine.InteractionService.*;
 /** Minestom 与平台无关引擎之间的唯一执行适配器。配置 I/O 和存储 I/O 均在锁外。 */
 final class Gameplay implements AutoCloseable {
     private static final Tag<String> ID=PlayerPanel.ID;
+    private static final String FIRST="fcl:action/first_join";
+    private static final List<String> OPTIONS=List.of("sidebar","chat","announcements","sounds","particles","holograms","welcome");
+    private final Set<UUID> vanished=java.util.concurrent.ConcurrentHashMap.newKeySet();
+    private void refreshAll() {
+        for (User u:users.values()) {
+            u.refreshVisibility();
+            u.panel.refresh();
+        }
+    }
     private static final String JOIN="fcl:action/join", DEMO="fcl:action/demo";
     private static final PlanLoader.Registry REGISTRY=new PlanLoader.Registry() {
         @Override public int stackLimit(String key) {
@@ -173,21 +182,23 @@ final class Gameplay implements AutoCloseable {
         hub=next.hub();
         var ids=entities?scene.firstKeys():Set.<String>of();
         for (var user:users.values()) {
+            if (changed.contains("permissions")) user.applyAccess();
             if (entities) user.firstSeen.retainAll(ids);
             if (engine) {
                 user.engine.replace(program);
                 user.clearBar();
             }
             if (menu) user.panel.replace(hub,engine);
-            if (changed.contains("permissions")) user.refreshVisibility();
+            if (changed.contains("permissions") && !user.allowed("fcl.vanish")) vanished.remove(user.profile.id());
             if (commands) user.player.refreshCommands();
         }
+        if (changed.contains("permissions")) refreshAll();
         if (refreshExtensions) extensions.each(cn.fancraft.lobby.api.FCLExtension::reload);
     }
     synchronized void enter(Player player,PlayerStore.Profile profile,Map<String,StoredValue> data) {
         if (closed || !sessions.current(profile.id(),player)) return;
         var old=users.put(profile.id(),new User(player,profile,data));
-        if (old!=null) old.close();
+        if (old!=null) { old.close();vanished.remove(profile.id());refreshAll(); }
         extensions.each(ext -> ext.join(player));
         community.announce(player,users.get(profile.id()),true);
         player.refreshCommands();
@@ -196,13 +207,14 @@ final class Gameplay implements AutoCloseable {
         return users.values().stream().filter(User::active).map(u->u.view).toList();
     }
     boolean permitted(Player p,String permission) {
-        return local?config.permissions().defaults().contains(permission):config.permissions().allowed(p.getUuid(),permission);
+        return config.permissions().access(p.getUuid(),local,local?Set.of():network.groups(p.getUuid())).allowed(permission);
     }
     Player online(String name) {
         for (User u:users.values()) if (u.active() && u.player.getUsername().equalsIgnoreCase(name)) return u.player;
         return null;
     }
     User current(Player player) {
+        if (player==null) return null;
         var u=users.get(player.getUuid());
         return u!=null && u.player==player && u.active()?u:null;
     }
@@ -211,16 +223,18 @@ final class Gameplay implements AutoCloseable {
         if (u!=null && u.player==player) {
             community.announce(player,u,false);
             users.remove(player.getUuid());
+            vanished.remove(player.getUuid());
             for (User viewer:users.values()) viewer.view.forget(player.getUuid());
             u.close();
         }
     }
     synchronized void welcome(Player player) {
         var user=current(player);
-        if (user!=null) user.start(JOIN,false,"join",null);
+        if (user!=null && user.option("welcome"))
+            user.start(user.first() && program.groups().containsKey(FIRST)?FIRST:JOIN,false,"join",null);
     }
     synchronized void stopWelcome() {
-        users.values().forEach(user -> user.engine.cancel(JOIN));
+        users.values().forEach(user -> { user.engine.cancel(JOIN); user.engine.cancel(FIRST); });
     }
     synchronized void demo(Player player) {
         var user=current(player);
@@ -314,6 +328,7 @@ final class Gameplay implements AutoCloseable {
         extensions.tick();
         displays.tick();
         for (User user:users.values()) if (user.active()) {
+            user.syncAccess();
             user.panel.tick();
             if (refresh) user.panel.refresh();
         }
@@ -337,12 +352,16 @@ final class Gameplay implements AutoCloseable {
             " actionsOk="+succeeded+" denied="+denied+" failed="+failed+" cancelled="+cancelled+
             " menus="+users.values().stream().filter(u -> u.panel.isOpen()).count()+" opens="+opens+
             " clicks="+clicks+" blocked="+blocked+" npcClicks="+npcClicks+" hotbarUses="+hotbarUses+
-            " returns="+returns+" switches="+switches+" hidden="+users.values().stream().filter(u -> u.visibility.equals("hidden")).count();
+            " returns="+returns+" switches="+switches+" hidden="+users.values().stream().filter(u -> u.visibility.equals("hidden")).count()+
+            " vanished="+vanished.size()+" muted="+users.values().stream().filter(u->u.muted).count()+
+            " proxyRoles="+users.values().stream().filter(u->!u.remote.isEmpty() && u.access.groups().stream().anyMatch(u.remote::contains)).count()+
+            " badges="+users.values().stream().filter(u->!u.badge().equals("none")).count();
     }
     @Override public synchronized void close() {
         closed=true;
         users.values().forEach(User::close);
         users.clear();
+        vanished.clear();
         global.clear();
         network.close();
         extensions.close();
@@ -369,6 +388,144 @@ final class Gameplay implements AutoCloseable {
                 catch (RuntimeException ex) { Lobby.CONTROL.warn("NPC 首次接近记录未写入");return false; }
             }
             return true;
+        }
+        private Set<String> remote=Set.of();
+        private PlayerPolicy.Access access;
+        private volatile boolean seeHidden;
+        boolean muted,holograms;
+        private long nextControl;
+        boolean first() { return profile.visits()==1; }
+        private void applyAccess() {
+            remote=local?Set.of():network.groups(profile.id());
+            access=config.permissions().access(profile.id(),local,remote);
+            seeHidden=access.allowed("fcl.vanish.see");
+        }
+        private void syncAccess() {
+            if (local || remote.equals(network.groups(profile.id()))) return;
+            applyAccess();
+            engine.replace(program);
+            clearBar();
+            panel.replace(hub,true);
+            player.refreshCommands();
+            if (!allowed("fcl.vanish") && vanished.remove(profile.id())) refreshAll();
+            else refreshVisibility();
+        }
+        boolean canSee(Player target) {
+            return target==player || !vanished.contains(target.getUuid()) || seeHidden;
+        }
+        private String badge() {
+            if (preference("hub_badge") instanceof String id && eligible(id)) return id;
+            return "none";
+        }
+        private boolean eligible(String id) {
+            var badge=config.permissions().policy().titles().get(id);
+            return badge!=null && (badge.permission()==null || allowed(badge.permission()));
+        }
+        private String titleText() {
+            var current=config.permissions().policy().titles().get(badge());
+            return current==null?"":current.text();
+        }
+        boolean option(String key) {
+            return !Boolean.FALSE.equals(preference(key.equals("sidebar")?key:"hub_"+key));
+        }
+        private boolean setting(String key,String value) {
+            if (!active()) return false;
+            if (key.equals("visibility")) return value.equals("toggle")?toggle():
+                    Set.of("all","hidden","admins").contains(value) && visibility(value);
+            if (key.equals("badge")) {
+                if (!value.equals("none") && !eligible(value)) return false;
+                values.write(Variables.Key.parse("player.hub_badge"),"set",value,0,now());
+                for (var viewer:users.values()) viewer.view.invalidate();
+            } else {
+                if (!OPTIONS.contains(key) || !Set.of("on","off","toggle").contains(value)) return false;
+                boolean on=value.equals("toggle")?!option(key):value.equals("on");
+                preference(key.equals("sidebar")?key:"hub_"+key,on);
+                if (key.equals("sidebar")) { view.enabled=on; view.board(); }
+                if (key.equals("holograms")) holograms=on;
+            }
+            view.invalidate();
+            panel.equip(true);
+            panel.refresh();
+            return true;
+        }
+        void control(String command,String args) {
+            long time=System.nanoTime();
+            if (nextControl!=0 && time<nextControl) { player.sendMessage("操作太频繁。"); return; }
+            nextControl=time+250_000_000L;
+            var parts=args.strip().split(" +");
+            switch(command) {
+                case "profile" -> {
+                    var target=args.isBlank()?this:current(online(args));
+                    if (target==null || target!=this && (!allowed("fcl.profile.others") || !canSee(target.player))) {
+                        player.sendMessage("无法查看该档案。"); return;
+                    }
+                    player.sendMessage(target.summary());
+                }
+                case "settings" -> {
+                    if (args.isBlank()) {
+                        player.sendMessage("个人设置 · visibility="+visibility+" · /settings <选项> [on|off|toggle]");
+                        for (var key:OPTIONS) player.sendMessage(Component.text(key+" = "+(option(key)?"开启":"关闭"))
+                                .clickEvent(ClickEvent.runCommand("/settings "+key+" toggle")));
+                        return;
+                    }
+                    if (parts.length>2 || !setting(parts[0],parts.length==1?"toggle":parts[1]))
+                        player.sendMessage("设置无效或不可用。");
+                    else player.sendMessage("已更新设置 "+parts[0]);
+                }
+                case "badge" -> {
+                    if (args.isBlank()) {
+                        player.sendMessage("当前称号 "+badge()+" · /badge none 取消");
+                        config.permissions().policy().titles().forEach((id,b)->{
+                            if (eligible(id)) player.sendMessage(Component.text(id+" · "+b.text())
+                                    .clickEvent(ClickEvent.runCommand("/badge "+id)));
+                        });
+                    } else player.sendMessage(setting("badge",args)?"已更新称号 "+badge():"称号不可用。");
+                }
+                case "vanish" -> {
+                    if (!allowed("fcl.vanish")) return;
+                    boolean hidden=vanished.add(profile.id());
+                    if (!hidden) vanished.remove(profile.id());
+                    refreshAll();
+                    player.sendMessage(hidden?"已开启隐身":"已关闭隐身");
+                }
+                case "playerctl" -> manage(parts);
+            }
+        }
+        private String summary() {
+            return profile.name()+" · "+access.primary()+" "+titleText()+" · 到访 "+profile.visits()+
+                    " 次 · 在线 "+read("player_playtime")+" 秒 · 本次 "+read("player_session")+" 秒"+
+                    " · 首次 "+java.time.Instant.ofEpochMilli(profile.firstJoin())+
+                    " · 上次子服 "+Objects.toString(profile.lastServer(),"无");
+        }
+        private void manage(String[] parts) {
+            if (!allowed("fcl.players.manage")) return;
+            if (parts.length==1 && parts[0].equals("list")) {
+                player.sendMessage("在线玩家 "+users.values().stream().filter(u->u.active() && canSee(u.player))
+                        .map(u->u.profile.name()).sorted().toList());
+                return;
+            }
+            if (parts.length==2 && !parts[0].equals("check") || parts.length==3 && parts[0].equals("check")) {
+                var target=current(online(parts[1]));
+                if (target==null || !canSee(target.player)) { player.sendMessage("找不到玩家。");return; }
+                if (parts[0].equals("info")) {
+                    player.sendMessage(target.summary()+" · "+target.profile.id()+" · "+target.access.groups());return;
+                }
+                if (parts.length==3 && parts[2].matches("[a-z][a-z0-9.-]{0,95}")) {
+                    player.sendMessage(parts[2]+" = "+target.allowed(parts[2]));return;
+                }
+                if (!Set.of("mute","unmute","spawn","kick").contains(parts[0]) || target.access.admin() ||
+                        !allowed("fcl.players."+parts[0])) { player.sendMessage("操作被拒绝。");return; }
+                switch(parts[0]) {
+                    case "kick" -> target.player.kick("已被管理员移出大厅");
+                    case "spawn" -> { if (!target.home()) { player.sendMessage("暂时无法传送。"); return; } }
+                    default -> {
+                        target.muted=parts[0].equals("mute");
+                        target.player.sendMessage(target.muted?"本次大厅会话已禁言。":"禁言已解除。");
+                    }
+                }
+                Lobby.CONTROL.info("PLAYER action={} actor={} target={}",parts[0],profile.id(),target.profile.id());
+                player.sendMessage("已执行 "+parts[0]);
+            } else player.sendMessage("/playerctl list | info/check/mute/unmute/spawn/kick <玩家> [节点]");
         }
         private volatile String visibility;
         private long switchAt=Long.MIN_VALUE,homeAt=Long.MIN_VALUE;
@@ -408,6 +565,8 @@ final class Gameplay implements AutoCloseable {
             });
             engine=new Engine(this,vars,program);
             values=vars.new Frame();
+            applyAccess();
+            holograms=option("holograms");
             Object saved=values.get(Variables.Key.parse("player.hub_visibility"),now());
             visibility=saved instanceof String mode && Set.of("all","hidden","admins").contains(mode)?mode:hub.visibility();
             refreshVisibility();
@@ -469,8 +628,8 @@ final class Gameplay implements AutoCloseable {
             values.write(Variables.Key.parse("player."+key),"set",value,0,now());
         }
         boolean visible(Player target) {
-            return target==player || visibility.equals("all") ||
-                    visibility.equals("admins") && !local && config.permissions().admins().contains(target.getUuid());
+            return target==player || canSee(target) && (visibility.equals("all") ||
+                    visibility.equals("admins") && !local && config.permissions().admins().contains(target.getUuid()));
         }
         void refreshVisibility() {
             if (view!=null) view.invalidate();
@@ -527,13 +686,24 @@ final class Gameplay implements AutoCloseable {
             return !closed && player.isOnline() && sessions.current(profile.id(),player) && store.healthy();
         }
         @Override public boolean allowed(String permission) {
-            return local?config.permissions().defaults().contains(permission):
-                    config.permissions().allowed(profile.id(),permission);
+            return !local && !remote.equals(network.groups(profile.id()))?permitted(player,permission):access.allowed(permission);
         }
 
         @Override public Object read(String key) {
             return switch (key) {
                 case "player_name" -> profile.name();
+                case "player_group" -> access.primary();
+                case "player_groups" -> String.join(",",access.groups());
+                case "player_prefix" -> access.prefix();
+                case "player_suffix" -> access.suffix();
+                case "player_title" -> titleText();
+                case "player_title_id" -> badge();
+                case "player_new" -> first();
+                case "player_first_join" -> profile.firstJoin();
+                case "player_last_join" -> profile.lastJoin();
+                case "player_session" -> (System.nanoTime()-connected)/1_000_000_000L;
+                case "player_vanished" -> vanished.contains(profile.id());
+                case "pref_sidebar","pref_chat","pref_announcements","pref_sounds","pref_particles","pref_holograms","pref_welcome" -> option(key.substring(5));
                 case "last_server" -> profile.lastServer();
                 case "menu_page","menu_pages","menu_search" -> panel==null?null:panel.read(key);
                 case "player_country","player_province","player_city","player_isp" -> extensions.placeholder(player,key);
@@ -572,7 +742,12 @@ final class Gameplay implements AutoCloseable {
         }
 
         @Override public boolean effect(String action,String target,Component text,Program.RenderedItem item) {
+            if ((action.equals("sound") && !option("sounds")) || (action.equals("particle") && !option("particles"))) return true;
             switch (action) {
+                case "preference" -> {
+                    var parts=target.split(" ",2);
+                    return setting(parts[0],parts[1]);
+                }
                 case "message" -> player.sendMessage(text);
                 case "actionbar" -> player.sendActionBar(text);
                 case "title" -> player.showTitle(Title.title(text,Component.empty()));

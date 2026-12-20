@@ -116,7 +116,7 @@ final class Lobby implements AutoCloseable {
         ready=true;
         if (!safe && !local && System.getenv("FCL_CONTROL_URI")!=null)
             gameplay.network.start(() -> !ready || maintenance || !store.healthy());
-        CONTROL.info("READY FanCraftLobby 0.12.0 Dev id={} auth={} safe={} 127.0.0.1:{} protocol={} java={} startupMs={} {}",
+        CONTROL.info("READY FanCraftLobby 0.13.0 Dev id={} auth={} safe={} 127.0.0.1:{} protocol={} java={} startupMs={} {}",
                 boot.id(),local?"LOCAL-TEST":"VELOCITY",safe,boot.port(),MinecraftServer.PROTOCOL_VERSION,
                 Runtime.version(),(System.nanoTime()-start)/1_000_000,diagnostics());
     }
@@ -317,8 +317,8 @@ final class Lobby implements AutoCloseable {
         modules.register(new ModuleSpec("status",Set.of("monitor","sessions"),Set.of("welcome"),false),ctx ->
             ctx.on(Query.class,e -> {
                 var settings=config;
-                boolean allowed=local?settings.permissions().defaults().contains("fcl.status"):
-                        settings.permissions().allowed(e.player().getUuid(),"fcl.status");
+                boolean allowed=gameplay!=null?gameplay.permitted(e.player(),"fcl.status"):
+                        settings.permissions().access(e.player().getUuid(),local,Set.of()).allowed("fcl.status");
                 e.player().sendMessage(allowed?"FanCraftLobby "+sessions.online()+"/"+boot.capacity()+
                         " tick="+tickMillis+"ms":settings.messages().denied());
             }));
@@ -428,7 +428,7 @@ final class Lobby implements AutoCloseable {
     private Path exportDiagnostics() throws IOException {
         Path reports=Files.createDirectories(root.resolve("logs/reports"));
         Path file=Files.createTempFile(reports,"diagnostics-",".txt");
-        var report=new StringBuilder("FanCraftLobby 0.12.0 Dev / API 0.7.0 / schema 1\n");
+        var report=new StringBuilder("FanCraftLobby 0.13.0 Dev / API 0.7.0 / schema 1\n");
         report.append("server=").append(boot.id()).append(" local=").append(local)
                 .append(" safe=").append(safe).append(" java=").append(Runtime.version())
                 .append(" protocol=").append(MinecraftServer.PROTOCOL_VERSION)

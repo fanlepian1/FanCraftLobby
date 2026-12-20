@@ -41,7 +41,7 @@ public final class FanCraftVelocity {
     }
     @Subscribe public void init(ProxyInitializeEvent event) throws Exception {
         var catalog=Catalog.load(proxy,path);
-        gateway=new Gateway(catalog,proxy::getPlayerCount,log);
+        gateway=new Gateway(catalog,proxy,log);
         config=catalog;
         proxy.getChannelRegistrar().register(CHANNEL_ID);
         gateway.start();

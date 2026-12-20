@@ -3,7 +3,7 @@ import {createHash} from 'node:crypto';
 import {readFileSync} from 'node:fs';
 
 const matrix=JSON.parse(readFileSync(new URL('./versions.json',import.meta.url)));
-const artifact='FanCraftBridge-Fabric-0.12.0.jar';
+const artifact='FanCraftBridge-Fabric-0.13.0.jar';
 const sha256=createHash('sha256').update(readFileSync('build/distributions/'+artifact)).digest('hex');
 const checks=Object.entries(matrix).map(([v,expected])=>{
   const {sha,...row}=JSON.parse(readFileSync('cache/fabric/'+v+'/result.json'));

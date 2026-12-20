@@ -18,13 +18,16 @@ public record Settings(Boot boot, Permissions permissions, Messages messages, St
         public Boot { disabled=Set.copyOf(disabled); extensions=Set.copyOf(extensions); }
     }
     public record Messages(String welcome, String denied, String maintenance) {}
-    public record Permissions(Set<UUID> admins, Set<String> defaults) implements PermissionProvider {
+    public record Permissions(Set<UUID> admins, Set<String> defaults,PlayerPolicy policy) implements PermissionProvider {
         public Permissions {
             admins=Set.copyOf(admins);
             defaults=Set.copyOf(defaults);
         }
+        public PlayerPolicy.Access access(UUID id,boolean local,Set<String> proxy) {
+            return policy.resolve(id,local,proxy,defaults,admins.contains(id));
+        }
         @Override public boolean allowed(UUID id, String node) {
-            return admins.contains(id) || defaults.contains(node);
+            return access(id,false,Set.of()).allowed(node);
         }
     }
 
@@ -74,7 +77,7 @@ public record Settings(Boot boot, Permissions permissions, Messages messages, St
             throw security.invalid("trusted-extensions","最多 16 个不重复的扩展名称，保留 FCL- 前缀");
         var storage=read(root,"storage","queue-size","checkpoint-seconds","shutdown-seconds");
         var perf=read(root,"performance","chunk-view-distance","entity-view-distance");
-        var roles=read(root,"permissions","administrators","default-permissions");
+        var roles=read(root,"permissions","administrators","default-permissions","groups","default-groups","members","titles");
         var messages=read(root,"messages","welcome","denied","maintenance");
         var log=read(root,"logger","level");
         var disabled=new HashSet<String>();
@@ -95,7 +98,7 @@ public record Settings(Boot boot, Permissions permissions, Messages messages, St
         var nodes=roles.strings("default-permissions");
         for (String node:nodes) if (!node.matches("[a-z][a-z0-9.-]{0,95}"))
             throw roles.invalid("default-permissions","精确权限节点");
-        return new Settings(boot,new Permissions(admins,nodes),
+        return new Settings(boot,new Permissions(admins,nodes,PlayerPolicy.read(roles.values)),
                 new Messages(messages.text("welcome"),messages.text("denied"),messages.text("maintenance")),
                 log.string("level","TRACE|DEBUG|INFO|WARN|ERROR"),legacy?150:security.number("command-cooldown-ms",0,60000));
     }

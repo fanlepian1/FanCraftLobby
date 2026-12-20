@@ -106,7 +106,7 @@ final class Hologram {
         if (hitbox!=null) hitbox.teleport(hitPosition());
     }
     private boolean allowed(Gameplay.User user) {
-        return user.player.getPosition().distanceSquared(anchor)<=cfg.distance()*cfg.distance() && user.passes(cfg.guard());
+        return user.holograms && user.player.getPosition().distanceSquared(anchor)<=cfg.distance()*cfg.distance() && user.passes(cfg.guard());
     }
     void tick(Gameplay host,long now,NpcActor actor) {
         if (actor!=null) follow(actor);
