@@ -31,6 +31,8 @@ final class Conditions {
         }
         Fields f=new Fields(source,"condition");
         String type=f.string("type");
+        ZoneId zone=Set.of("time","weekday","date").contains(type) && f.has("timezone")?
+                ZoneId.of(f.string("timezone")):null;
         Rule rule=switch (type) {
             case "permission" -> {
                 String node=f.node();
@@ -49,6 +51,20 @@ final class Conditions {
                     return unknown?null:Boolean.valueOf(and);
                 };
             }
+            case "at-least" -> {
+                var rules=f.list("conditions").stream().map(c->compile(c,depth+1)).toList();
+                if (!(f.take("count") instanceof Integer min) || min<1 || min>rules.size())
+                    throw f.bad("count 超出条件数");
+                yield run->{
+                    int yes=0,unknown=0;
+                    for (var child:rules) {
+                        var match=child.test(run);
+                        if (match==null) unknown++;
+                        else if (match && ++yes>=min) return true;
+                    }
+                    return yes+unknown>=min?null:Boolean.FALSE;
+                };
+            }
             case "not" -> {
                 Rule child=compile(f.take("condition"),depth+1);
                 yield run -> {
@@ -60,18 +76,18 @@ final class Conditions {
                 var from=LocalTime.parse(f.string("from"));
                 var until=LocalTime.parse(f.string("until"));
                 yield run -> {
-                    var time=run.time().toLocalTime();
+                    var time=run.time(zone).toLocalTime();
                     return from.isBefore(until)?!time.isBefore(from) && time.isBefore(until):
                             !time.isBefore(from) || time.isBefore(until);
                 };
             }
             case "weekday" -> {
                 var day=DayOfWeek.valueOf(f.string("day").toUpperCase(Locale.ROOT));
-                yield run -> run.time().getDayOfWeek()==day;
+                yield run -> run.time(zone).getDayOfWeek()==day;
             }
             case "date" -> {
                 var date=LocalDate.parse(f.string("date"));
-                yield run -> run.time().toLocalDate().equals(date);
+                yield run -> run.time(zone).toLocalDate().equals(date);
             }
             case "chance" -> {
                 double probability=f.number("probability");
@@ -88,6 +104,33 @@ final class Conditions {
                 if (!server.matches("[a-z][a-z0-9_-]{0,47}")) throw f.bad("非法子服 ID");
                 yield run -> run.read("online:"+server) instanceof Boolean value?value:null;
             }
+            case "server-access" -> {
+                String server=f.string("server"),state=f.string("state");
+                if (!server.matches("[a-z][a-z0-9_-]{0,47}") ||
+                        !Set.of("READY","FULL","MAINTENANCE","WHITELIST","DENIED","PENDING","OFFLINE","REQUIRED","BUSY").contains(state))
+                    throw f.bad("无效子服或状态");
+                yield run->compare(run.read("server_"+server+"_access"),"eq",state);
+            }
+            case "holding" -> {
+                String id=f.string("item");
+                if (!items.contains(id)) throw f.bad("未知物品 "+id);
+                yield run->id.equals(run.read("hand"));
+            }
+            case "region" -> {
+                var a=HubPlan.point(f.take("from"));
+                var b=HubPlan.point(f.take("to"));
+                yield run->{
+                    if (!(run.read("x") instanceof Number x) || !(run.read("y") instanceof Number y)
+                            || !(run.read("z") instanceof Number z)) return null;
+                    return between(x.doubleValue(),a.x(),b.x()) && between(y.doubleValue(),a.y(),b.y())
+                            && between(z.doubleValue(),a.z(),b.z());
+                };
+            }
+            case "extension" -> {
+                String provider=f.string("provider"),key=StoredValue.key(f.string("name"));
+                var input=Values.compile(f.has("input")?f.take("input"):"",this,depth+1);
+                yield run->run.extensionCondition(provider,key,input.get(run));
+            }
             case "distance" -> {
                 double x=f.number("x"),y=f.number("y"),z=f.number("z"),radius=f.number("radius");
                 if (radius<0 || radius>30000000) throw f.bad("非法距离");
@@ -98,21 +141,23 @@ final class Conditions {
                 };
             }
             case "exists","compare","inventory" -> {
-                String key;
+                Program.Value left;
                 if (type.equals("inventory")) {
                     String id=f.string("item");
                     if (!items.contains(id)) throw f.bad("未知物品 "+id);
-                    key="inventory:"+id;
-                }
+                    left=run->run.read("inventory:"+id);
+                } else if (f.has("left")) left=Values.compile(f.take("left"),this,depth+1);
                 else {
-                    key=f.string("key");
+                    String key=f.string("key");
                     Template.validate(key);
+                    left=run->run.read(key);
                 }
-                if (type.equals("exists")) yield run -> run.read(key)!=null;
+                if (type.equals("exists")) yield run -> left.get(run)!=null;
                 String op=f.or("op","eq");
-                if (!Set.of("eq","ne","gt","ge","lt","le","contains").contains(op)) throw f.bad("未知比较 "+op);
-                Object expected=new StoredValue(f.take("value"),0).value();
-                yield run -> compare(run.read(key),op,expected);
+                if (!Set.of("eq","ne","gt","ge","lt","le","contains","in","starts-with","ends-with",
+                        "equals-ignore-case","between").contains(op)) throw f.bad("未知比较 "+op);
+                var expected=Values.compile(f.take("value"),this,depth+1);
+                yield run -> compare(left.get(run),op,expected.get(run));
             }
             default -> throw f.bad("未知条件 "+type);
         };
@@ -120,9 +165,28 @@ final class Conditions {
         return run -> run.evaluate(rule);
     }
 
+    private static boolean between(double x,double a,double b) {
+        return x>=Math.min(a,b) && x<=Math.max(a,b);
+    }
     private static Boolean compare(Object actual,String op,Object expected) {
-        if (actual==null) return null;
-        if (op.equals("contains")) return actual instanceof List<?> list?Boolean.valueOf(list.contains(expected)):null;
+        if (actual==null || expected==null) return null;
+        if (op.equals("in")) return compare(expected,"contains",actual);
+        if (op.equals("between") && expected instanceof List<?> range && range.size()==2) {
+            var lower=compare(actual,"ge",range.get(0));
+            var upper=compare(actual,"le",range.get(1));
+            return lower==null || upper==null?null:Boolean.valueOf(lower && upper);
+        }
+        if (op.equals("contains") && actual instanceof List<?> list)
+            return list.stream().anyMatch(v->Boolean.TRUE.equals(compare(v,"eq",expected)));
+        if (actual instanceof String s && expected instanceof String t) return switch(op) {
+            case "contains" -> s.contains(t);
+            case "starts-with" -> s.startsWith(t);
+            case "ends-with" -> s.endsWith(t);
+            case "equals-ignore-case" -> s.equalsIgnoreCase(t);
+            case "eq" -> s.equals(t);
+            case "ne" -> !s.equals(t);
+            default -> null;
+        };
         if (actual instanceof Number a && expected instanceof Number b) {
             int order=new BigDecimal(a.toString()).compareTo(new BigDecimal(b.toString()));
             return switch (op) {

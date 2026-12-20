@@ -80,6 +80,7 @@ final class Gameplay implements AutoCloseable {
         return new Content(program,hub,FeaturePlan.read(root,program));
     }
 
+    private final Runnable logDiagnostics;
     private final SqliteStore store;
     private final Sessions<Player> sessions;
     private final boolean local;
@@ -102,7 +103,8 @@ final class Gameplay implements AutoCloseable {
     private long opens,clicks,blocked,npcClicks,hotbarUses,returns,switches;
 
     Gameplay(SqliteStore store,Sessions<Player> sessions,boolean local,Settings config,Content content,LobbyWorld world,
-             java.util.function.DoubleSupplier tps) {
+             java.util.function.DoubleSupplier tps,Runnable logDiagnostics) {
+        this.logDiagnostics=logDiagnostics;
         this.store=store;
         this.sessions=sessions;
         this.local=local;
@@ -139,7 +141,7 @@ final class Gameplay implements AutoCloseable {
         if (hub.restartRequired(next.hub())) throw new IllegalArgumentException("保护、显隐默认值或地图变更需要重启");
         boolean engine=changed.contains("shared") || changed.contains("permissions");
         boolean menu=engine || changed.contains("menu") || changed.contains("hotbar");
-        boolean commands=changed.contains("command") || changed.contains("permissions");
+        boolean commands=engine || changed.contains("command");
         boolean entities=changed.contains("npc") || changed.contains("hologram");
         Runnable updateCommands=()->community.update(next.features(),changed);
         if (entities) scene.replace(next.hub(),this::shared,updateCommands);
@@ -199,7 +201,7 @@ final class Gameplay implements AutoCloseable {
     }
     synchronized void welcome(Player player) {
         var user=current(player);
-        if (user!=null) user.start(JOIN);
+        if (user!=null) user.start(JOIN,false,"join",null);
     }
     synchronized void stopWelcome() {
         users.values().forEach(user -> user.engine.cancel(JOIN));
@@ -209,7 +211,7 @@ final class Gameplay implements AutoCloseable {
         if (user==null || !user.allowed("fcl.demo")) {
             denied++;
             player.sendMessage(config.messages().denied());
-        } else user.start(DEMO);
+        } else user.start(DEMO,false,"demo",null);
     }
     synchronized boolean use(Player player,PlayerHand hand) {
         var user=current(player);
@@ -267,7 +269,7 @@ final class Gameplay implements AutoCloseable {
             String id=user.panel.bound(slot);
             if (id==null || !id.equals(player.getInventory().getItemStack(slot).getTag(ID))) return;
             var item=program.items().get(id);
-            if (item.style().held()!=null && user.panel.ready(item)) user.start(item.style().held());
+            if (item.style().held()!=null && user.panel.ready(item)) user.start(item.style().held(),false,"held",null);
         }
     }
     synchronized void click(Player player,ClientClickWindowPacket packet) {
@@ -326,7 +328,6 @@ final class Gameplay implements AutoCloseable {
     private record Alarm(long tick,long nanos,Runnable callback) {}
     final class User implements Engine.Actor {
         final Displays.View view;
-        String argument;
         private final Player player;
         private final PlayerStore.Profile profile;
         private final long connected=System.nanoTime();
@@ -395,12 +396,12 @@ final class Gameplay implements AutoCloseable {
                 if (!input.target().startsWith("gui:")) return Result.PASS;
                 String action=input.target().substring(4);
                 if (action.startsWith("@")) panel.navigate(action);
-                else start(action,true);
+                else start(action,true,"menu",null);
                 return Result.HANDLED;
             });
             router.register(Priority.NPC,input -> {
                 if (!input.target().startsWith("npc:")) return Result.PASS;
-                start(input.target().substring(4));
+                start(input.target().substring(4),false,"npc",null);
                 return Result.HANDLED;
             });
             router.register(Priority.HOTBAR,input -> {
@@ -409,7 +410,7 @@ final class Gameplay implements AutoCloseable {
                 var item=program.items().get(stack.getTag(ID));
                 if (item==null || !panel.ready(item)) return Result.DENY;
                 hotbarUses++;
-                start(group);
+                start(group,false,"hotbar",null);
                 return Result.HANDLED;
             });
         }
@@ -426,6 +427,14 @@ final class Gameplay implements AutoCloseable {
         }
         Component render(Template template) { return engine.render(template); }
         boolean matches(Program.Rule rule) { return engine.matches(rule); }
+        boolean matches(Program.Rule rule,String arg,String chat) { return engine.matches(rule,arg,chat); }
+        Component chat(Template format,String text,Component name) { return engine.chat(format,text,name); }
+        @Override public Boolean extensionCondition(String provider,String key,Object input) {
+            return extensions.invoke(provider,player,key,input,false);
+        }
+        @Override public boolean extensionAction(String provider,String key,Object input) {
+            return Boolean.TRUE.equals(extensions.invoke(provider,player,key,input,true));
+        }
         Object preference(String key) {
             return values.get(Variables.Key.parse("player."+key),now());
         }
@@ -473,9 +482,8 @@ final class Gameplay implements AutoCloseable {
             opens++;
             return true;
         }
-        void start(String group) { start(group,false); }
-        void start(String group,boolean menu) {
-            engine.start(group,menu).thenAccept(result -> {
+        void start(String group,boolean menu,String source,String argument) {
+            engine.start(group,menu,source,argument).thenAccept(result -> {
                 switch (result) {
                     case SUCCESS -> succeeded++;
                     case DENIED -> denied++;
@@ -499,7 +507,6 @@ final class Gameplay implements AutoCloseable {
             return switch (key) {
                 case "player_name" -> profile.name();
                 case "last_server" -> profile.lastServer();
-                case "argument" -> argument;
                 case "menu_page","menu_pages","menu_search" -> panel==null?null:panel.read(key);
                 case "player_country","player_province","player_city","player_isp" -> extensions.placeholder(player,key);
                 case "visibility" -> switch (visibility) {
@@ -508,6 +515,10 @@ final class Gameplay implements AutoCloseable {
                     default -> "隐藏";
                 };
                 case "player_uuid" -> profile.id().toString();
+                case "sneaking" -> player.isSneaking();
+                case "on_ground" -> player.isOnGround();
+                case "health" -> (double)player.getHealth();
+                case "menu_open" -> panel!=null && panel.isOpen();
                 case "player_mode" -> player.getGameMode().name();
                 case "player_ping" -> player.getLatency();
                 case "player_version" -> MinecraftServer.PROTOCOL_VERSION;
@@ -581,6 +592,21 @@ final class Gameplay implements AutoCloseable {
                     }
                     return left==0;
                 }
+                case "player-command" -> {
+                    return switch(target) {
+                        case "menu" -> open(hub.main());
+                        case "hide" -> visibility("hidden");
+                        case "show" -> visibility("all");
+                        case "visibility" -> toggle();
+                        case "spawn" -> home();
+                        default -> false;
+                    };
+                }
+                case "console-command" -> {
+                    if (!target.equals("fcl diagnostics")) return false;
+                    logDiagnostics.run();
+                }
+                case "proxy-command" -> { return network.connect(player,target.substring("server ".length())); }
                 case "connect" -> { return network.connect(player,target.equals("last")?profile.lastServer():target); }
                 case "close-menu" -> panel.close();
                 case "open-menu" -> { return open(target); }

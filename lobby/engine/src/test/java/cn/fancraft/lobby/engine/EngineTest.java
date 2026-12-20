@@ -22,12 +22,13 @@ class EngineTest {
     private static final class Actor implements Engine.Actor {
         boolean active=true;
         long clock=Instant.parse("2026-12-18T23:30:00Z").toEpochMilli();
+        final Map<String,Object> input=new HashMap<>();
         final Set<String> granted=new HashSet<>();
         final List<Runnable> callbacks=new ArrayList<>();
         final List<String> effects=new ArrayList<>();
         @Override public boolean active() { return active; }
         @Override public boolean allowed(String permission) { return granted.contains(permission); }
-        @Override public Object read(String key) { return key.equals("player_name")?"Alex":null; }
+        @Override public Object read(String key) { return key.equals("player_name")?"Alex":input.get(key); }
         @Override public long now() { return clock; }
         @Override public long nanos() { return clock*1_000_000; }
         @Override public boolean effect(String type,String target,Component message,Program.RenderedItem item) {
@@ -197,5 +198,211 @@ class EngineTest {
         assertEquals(2,second.count());
         assertEquals("Alex",TEXT.serialize(first.name()));
         assertEquals("Sam",TEXT.serialize(second.name()));
+    }
+
+    private Engine full(String yaml) {
+        return new Engine(actor,new Variables(new HashMap<>(),Map.of(),(k,v)->{}),parse(yaml));
+    }
+
+    @Test void expressionsListsAndDerivedValuesRemainTyped() {
+        var e=full("""
+            derived:
+              total: {op: add, args: [{read: var_session_score}, 5]}
+              progress: {op: round, args: [{op: percent, args: [{read: calc_total}, 40]}]}
+              display: {if: fcl:condition/active, then: {op: join, args: [{read: var_session_tags}, "/"]}, else: inactive}
+            conditions:
+              fcl:condition/active: {type: compare, key: var_session_enabled, value: true}
+            actions:
+              fcl:action/main:
+                - {type: set, key: session.score, value: 7}
+                - {type: subtract, key: session.score, value: 2}
+                - {type: toggle, key: session.enabled}
+                - {type: set, key: session.tags, value: [red, green]}
+                - {type: discard, key: session.tags, value: green}
+                - {type: append, key: session.tags, value: {op: lower, args: [{read: player_name}]}}
+                - {type: require, condition: {type: compare, key: var_session_tags, op: contains, value: alex}}
+                - "message:%calc_total% %calc_progress% %calc_display%"
+                - {type: set, key: session.score, value: {read: calc_total}}
+                - "message:%calc_total%"
+            """);
+        assertEquals(SUCCESS,e.start(ENTRY).join());
+        assertEquals(List.of("message:10 25 red/alex","message:15"),actor.effects);
+    }
+
+    @Test void parametersAndLoopContextSurviveDelayWithoutLeaking() {
+        var e=engine("""
+            fcl:action/main:
+              - type: repeat
+                times: 2
+                steps:
+                  - {type: call, group: fcl:action/send, with: {read: repeat_index}}
+              - "message:%argument%:%repeat_index%"
+              - stop
+              - "message:unexpected"
+            fcl:action/send:
+              condition: {type: compare, key: argument, op: between, value: [1, 2]}
+              steps: ["delay:1t", "message:%action_source%:%argument%"]
+            """);
+        var result=e.start(ENTRY,false,"form","<green>raw");
+        actor.resume();
+        actor.resume();
+        assertEquals(SUCCESS,result.join());
+        assertEquals(List.of("message:form:1","message:form:2","message:<green>raw:0"),actor.effects);
+    }
+
+    @Test void typedArgumentsAndShortCircuitMissingValues() {
+        var e=engine("""
+            fcl:action/main:
+              - type: require
+                condition:
+                  type: at-least
+                  count: 2
+                  conditions:
+                    - {type: extension, provider: Missing, name: valid}
+                    - {type: compare, left: {op: number, args: [{read: argument}]}, value: 9}
+                    - {type: compare, key: player_name, op: equals-ignore-case, value: alex}
+              - {type: require, condition: {type: time, timezone: "Asia/Shanghai", from: "07:00", until: "08:00"}}
+              - {type: set, key: local.v, value: {op: substring, args: ["a🐱b", 1, 2]}}
+              - "message:%var_local_v%"
+            """);
+        assertEquals(SUCCESS,e.start(ENTRY,false,"command","9").join());
+        assertEquals(DENIED,e.start(ENTRY,false,"command","bad").join());
+        assertEquals(List.of("message:🐱"),actor.effects);
+    }
+
+    @Test void waitTimeoutCancellationAndPermissionRevocation() {
+        var e=engine("""
+            fcl:action/main:
+              permission: fcl.test
+              steps:
+                - type: wait-until
+                  condition: {type: exists, key: var_global_ready}
+                  timeout: 1s
+                  interval: 100ms
+                  on-timeout: ["message:late", stop]
+                - "message:ready"
+            fcl:action/unlock: [{type: set, key: global.ready, value: true}]
+            """);
+        actor.granted.add("fcl.test");
+        var revoked=e.start(ENTRY);
+        actor.granted.clear();
+        actor.resume();
+        assertEquals(DENIED,revoked.join());
+        actor.granted.add("fcl.test");
+        var expired=e.start(ENTRY);
+        actor.clock+=1001;
+        actor.resume();
+        assertEquals(SUCCESS,expired.join());
+        e.openMenu();
+        var cancelled=e.start(ENTRY,true);
+        e.closeMenu();
+        assertEquals(CANCELLED,cancelled.join());
+        var unlocked=e.start(ENTRY);
+        e.start("fcl:action/unlock").join();
+        actor.resume();
+        assertEquals(SUCCESS,unlocked.join());
+        assertEquals(List.of("message:late","message:ready"),actor.effects);
+        assertEquals(0,e.pending());
+        assertTrue(actor.callbacks.isEmpty());
+    }
+
+    @Test void invalidExpressionsAndCommandInjectionRejected() {
+        for (String yaml:List.of(
+                "derived: {a: {read: calc_b}, b: {read: calc_a}}",
+                "derived: {a: {if: fcl:condition/a, then: true, else: false}}\nconditions: {fcl:condition/a: {type: exists, key: calc_a}}",
+                "actions: {fcl:action/main: ['message:%calc_missing%']}",
+                "actions: {fcl:action/main: ['proxy-command:server %argument%']}",
+                "actions: {fcl:action/main: ['console-command:fcl maintenance on']}",
+                "actions: {fcl:action/main: [{type: random, choices: [[stop]], weights: [0]}]}",
+                "actions: {fcl:action/main: [{type: set, key: local.a, value: {op: add, args: [2]}}]}"))
+            assertThrows(IllegalArgumentException.class,()->parse(yaml),yaml);
+        var denied=engine("fcl:action/main: ['console-command:fcl diagnostics']");
+        assertEquals(DENIED,denied.start(ENTRY).join());
+        assertTrue(actor.effects.isEmpty());
+    }
+
+    @Test void expirationAndRejectedEffects() {
+        var e=engine("""
+            fcl:action/main:
+              - {type: set, key: session.a, value: 42}
+              - {type: expire, key: session.a, ttl: 1s}
+              - {type: require, condition: {type: compare, left: {ttl: session.a}, value: 1000}}
+              - {type: persist, key: session.a}
+              - {type: require, condition: {type: compare, left: {ttl: session.a}, value: -1}}
+              - type: extension
+                provider: Missing
+                name: test
+                on-rejected: ["message:unavailable"]
+                on-success: ["message:unexpected"]
+              - {type: set, key: session.a, value: {op: divide, args: [1, 0]}}
+              - "message:unexpected"
+            """);
+        assertEquals(DENIED,e.start(ENTRY).join());
+        assertEquals("42",TEXT.serialize(e.render(new Template("%var_session_a%"))));
+        assertEquals(List.of("message:unavailable"),actor.effects);
+    }
+
+    @Test void derivedCacheFollowsArgumentScopesAndRefreshesOnResume() {
+        var e=full("""
+            derived:
+              incremented: {op: add, args: [{read: argument}, 1]}
+            actions:
+              fcl:action/main:
+                - {type: call, group: fcl:action/child, with: {read: calc_incremented}}
+                - "message:%calc_incremented%"
+              fcl:action/child:
+                condition: {type: compare, key: calc_incremented, value: 3}
+                steps: ["delay:1t", "message:%calc_incremented%"]
+            """);
+        var result=e.start(ENTRY,false,"api",1L);
+        assertFalse(result.isDone());
+        actor.resume();
+        assertEquals(SUCCESS,result.join());
+        assertEquals(List.of("message:3","message:2"),actor.effects);
+    }
+
+    @Test void weightedRepeatAndCommandAuthorizationShareTheBudget() {
+        var e=engine("""
+            fcl:action/main:
+              - type: random
+                weights: [3]
+                choices:
+                  - [{type: player-command, command: hide, on-success: ["message:ok"]}]
+              - type: repeat
+                times: 32
+                steps: [{type: repeat, times: 32, steps: [count]}]
+            """);
+        assertEquals(DENIED,e.start(ENTRY).join());
+        actor.granted.add("fcl.action.player-command");
+        assertEquals(LIMIT,e.start(ENTRY).join());
+        assertEquals(List.of("player-command:hide","message:ok"),actor.effects);
+    }
+
+    @Test void playerRegionServerAndChatConditionsReadLiveData() {
+        actor.input.putAll(Map.of("x",1,"y",63,"z",-5,"hand","fcl:item/ticket"));
+        var e=full("""
+            items:
+              fcl:item/ticket: {material: stone}
+            actions:
+              fcl:action/main:
+                condition:
+                  type: and
+                  conditions:
+                    - {type: region, from: [2, 70, 0], to: [1, 63, -5]}
+                    - {type: holding, item: fcl:item/ticket}
+                    - {type: server-access, server: survival, state: READY}
+                steps: ["message:enter"]
+            """);
+        assertEquals(DENIED,e.start(ENTRY).join());
+        actor.input.put("server_survival_access","READY");
+        assertEquals(SUCCESS,e.start(ENTRY).join());
+        actor.input.put("z",-6);
+        assertEquals(DENIED,e.start(ENTRY).join());
+        assertEquals(List.of("message:enter"),actor.effects);
+        var rule=new Conditions(Map.of(),Set.of()).compile(
+                Map.of("type","compare","key","chat_message","op","starts-with","value","hello"),0);
+        assertTrue(e.matches(rule,null,"hello world"));
+        assertFalse(e.matches(rule,null,"no"));
+        assertFalse(e.matches(rule));
     }
 }

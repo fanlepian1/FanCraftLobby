@@ -63,7 +63,7 @@ export class Window {
     let rank=Math.ceil(this.ticks*.99);
     const bucket=this.buckets.findIndex(count=>(rank-=count)<=0);
     const delta={};
-    for(const key of ['gcCount','gcMs','npcTurns','npcFrames','npcMoves','npcEvents','clicks','opens','npcClicks','hotbarUses','unloaded','failed','extErrors','rescues'])
+    for(const key of ['gcCount','gcMs','npcTurns','npcFrames','npcMoves','npcEvents','clicks','opens','npcClicks','hotbarUses','unloaded','actionsOk','denied','cancelled','failed','extErrors','rescues'])
       if(Number.isFinite(this.last.metrics[key])) delta[key]=this.last.metrics[key]-this.first.metrics[key];
     const cpu=this.last.metrics.cpuNanos-this.first.metrics.cpuNanos;
     const io={};

@@ -74,7 +74,7 @@ export async function test({client,command,read,write}) {
     await command('reload',/RELOAD OK/);
     await delay(500);
     const reloaded=await inspect();
-    assert.equal(reloaded.menus,(process.argv.includes('--v07')||process.argv.includes('--v08')||process.argv.includes('--v09')||process.argv.includes('--v10')||process.argv.includes('--v101'))?1:0);
+    assert.equal(reloaded.menus,(process.argv.includes('--v07')||process.argv.includes('--v08')||process.argv.includes('--v09')||process.argv.includes('--v10')||process.argv.includes('--v101')||process.argv.includes('--v11'))?1:0);
     assert.equal(reloaded.hidden,1);
     write(file,good.replace('rows: 3','rows: 3\n    permission: fcl.menu.restricted'));
     await command('reload',/RELOAD OK/);

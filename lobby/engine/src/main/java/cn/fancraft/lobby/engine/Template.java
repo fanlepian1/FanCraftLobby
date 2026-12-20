@@ -13,7 +13,7 @@ public final class Template {
     private static final Pattern TOKEN=Pattern.compile("%([a-zA-Z][a-zA-Z0-9_.:-]{0,79})%");
     private static final Set<String> BUILTINS=Set.of("player_name","player_uuid","player_ping","player_version",
             "player_visits","player_playtime","server_online","server_max","server_tps","memory_used","menu_page","menu_pages","menu_search",
-            "welcome","interactions","player_mode","hand","world","x","y","z","player_city","network_online","visibility");
+            "welcome","interactions","action_group","action_source","repeat_index","sneaking","on_ground","health","menu_open","player_mode","hand","world","x","y","z","player_city","network_online","visibility");
     private final Component base;
     private final Set<String> dependencies;
 
@@ -42,9 +42,15 @@ public final class Template {
         };
     }
 
+    // Bind validation to one configuration compilation, including nested condition references.
+    static final ScopedValue<java.util.function.Consumer<String>> FORMULAS=ScopedValue.newInstance();
     static void validate(String name) {
+        if (name.matches("calc_[a-z][a-z0-9_]{0,47}")) {
+            if (FORMULAS.isBound()) FORMULAS.get().accept(name.substring(5));
+            return;
+        }
         if (BUILTINS.contains(name) || Set.of("last_server","player_country","player_province","player_isp","chat_message","argument").contains(name) ||
-                name.matches("server_[a-z0-9_-]+_(name|status|group|description|online|slots|max|motd|version|latency|bridge|tps|mspt|memory|uptime)|group_[a-z0-9_-]+_online|ext_[a-z0-9_]+")) return;
+                name.matches("server_[a-z0-9_-]+_(name|status|access|group|description|online|slots|max|motd|version|latency|bridge|tps|mspt|memory|uptime)|group_[a-z0-9_-]+_online|ext_[a-z0-9_]+")) return;
         if (name.startsWith("time_") || name.startsWith("date_")) {
             DateTimeFormatter.ofPattern(name.substring(5));
             return;

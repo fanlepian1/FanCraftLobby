@@ -47,6 +47,9 @@ public interface FCLExtension extends AutoCloseable {
     /** 仅选择已校验的物品模板。返回越界下标时使用首帧。 */
     default int itemFrame(Player player,String item,int frames) { return 0; }
     default void menuEvent(Player player,String menu,String event,int page) {}
+    /** Synchronous, nonblocking callbacks. Conditions must be read-only. Null means unknown. */
+    default Boolean condition(Player player,String name,Object input) { return null; }
+    default boolean action(Player player,String name,Object input) { return false; }
     default void tick() {}
     default void reload() {}
     default String diagnostics() { return ""; }

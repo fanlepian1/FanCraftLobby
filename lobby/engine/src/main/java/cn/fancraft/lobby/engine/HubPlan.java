@@ -45,7 +45,7 @@ public record HubPlan(World world,Protection protection,Map<String,Npc> npcs,Map
         for (String module:FILES) {
             sections.put(module,section(root,module));
         }
-        return parse(sections,program);
+        return ScopedValue.where(Template.FORMULAS,program::requireFormula).call(()->parse(sections,program));
     }
 
     static Fields section(Map<String,String> root,String module) throws IOException {

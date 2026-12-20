@@ -175,7 +175,7 @@ final class PlayerPanel {
         try {
             int currentPage=page+1;
             extensions.each(ext->ext.menuEvent(player,target.id,key,currentPage));
-            if (group!=null && (target==window || key.equals("on-close"))) user.start(group,!key.equals("on-close"));
+            if (group!=null && (target==window || key.equals("on-close"))) user.start(group,!key.equals("on-close"),key,null);
         }
         finally { hook=false; }
     }
@@ -354,12 +354,7 @@ final class PlayerPanel {
             return;
         }
         if (form.search()!=null) open(form.search(),false,answer.strip().toLowerCase(Locale.ROOT));
-        else {
-            String previous=user.argument;
-            user.argument=answer.strip();
-            try { user.start(form.submit()); }
-            finally { user.argument=previous; }
-        }
+        else user.start(form.submit(),false,"form",answer.strip());
     }
     static String action(Map<String,String> actions,boolean right,boolean shift) {
         String side=right?"right":"left";

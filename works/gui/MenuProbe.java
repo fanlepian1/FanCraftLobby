@@ -19,5 +19,13 @@ public final class MenuProbe implements FCLExtension {
     @Override public void menuEvent(Player p,String id,String event,int page) {
         System.out.println("GUI EVENT "+id+" "+event+" "+page);
     }
+    @Override public Boolean condition(Player p,String key,Object input) {
+        return key.equals("valid")?Boolean.valueOf(input instanceof Long n && n==7):null;
+    }
+    @Override public boolean action(Player p,String key,Object input) {
+        if (!key.equals("save") || !(input instanceof Long n)) return false;
+        System.out.println("ACTION save "+n);
+        return true;
+    }
     @Override public void close() {}
 }

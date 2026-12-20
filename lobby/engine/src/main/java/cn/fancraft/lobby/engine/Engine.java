@@ -18,6 +18,8 @@ public final class Engine implements AutoCloseable {
         boolean effect(String action,String target,Component message,Program.RenderedItem item);
         /** 回调不得同步执行，返回取消动作。 */
         Runnable later(Delay delay,Runnable callback);
+        default Boolean extensionCondition(String provider,String key,Object input) { return null; }
+        default boolean extensionAction(String provider,String key,Object input) { return false; }
         default long now() { return System.currentTimeMillis(); }
         default long nanos() { return System.nanoTime(); }
         default void failure(String group,RuntimeException cause) {}
@@ -30,6 +32,7 @@ public final class Engine implements AutoCloseable {
     private long interactions;
     private long menuVersion;
     private boolean closed;
+    private int nesting;
 
     public Engine(Actor actor,Variables vars,Program program) {
         this.actor=actor;
@@ -41,15 +44,36 @@ public final class Engine implements AutoCloseable {
         return start(group,false);
     }
     public CompletableFuture<Result> start(String group,boolean menu) {
-        Run run=new Run(group,menu);
-        run.execute(true);
-        return run.outcome.copy();
+        return start(group,menu,menu?"menu":"api",actor.read("argument"));
+    }
+    public CompletableFuture<Result> start(String group,boolean menu,String source,Object argument) {
+        if (nesting>=8) return CompletableFuture.completedFuture(Result.LIMIT);
+        nesting++;
+        try {
+            Run run=new Run(group,menu);
+            run.source=source;
+            run.argument=argument;
+            run.execute(true);
+            return run.outcome.copy();
+        } finally { nesting--; }
     }
 
     /** 渲染不会触发动作、消耗冷却或增加统计。 */
     public Component render(Template template) { return template.render(new Run("",false)::read); }
     public boolean matches(Program.Rule condition) {
-        return condition==null || Boolean.TRUE.equals(new Run("",false).evaluate(condition));
+        return matches(condition,null,null);
+    }
+    public boolean matches(Program.Rule condition,Object argument,String chat) {
+        if (condition==null) return true;
+        var run=new Run("",false);
+        run.argument=argument;
+        run.chat=chat;
+        return Boolean.TRUE.equals(condition.test(run)) && !run.outcome.isDone();
+    }
+    public Component chat(Template template,String text,Component name) {
+        var run=new Run("",false);
+        run.chat=text;
+        return template.render(run::read,name);
     }
     public Program.RenderedItem item(String id) { return program.items().get(id).render(new Run("",false)::read); }
     public void openMenu() { closeMenu(); vars.openMenu(); }
@@ -76,7 +100,10 @@ public final class Engine implements AutoCloseable {
 
     public final class Run {
         private final String entry;
-        private final Object argument;
+        private Object argument;
+        private String chat,source="render";
+        private Map<String,Object> computed;
+        private int index,calculating;
         private final boolean menu;
         private final long originalMenu=menuVersion;
         private final Program generation=program;
@@ -92,7 +119,6 @@ public final class Engine implements AutoCloseable {
 
         Run(String entry,boolean menu) {
             this.entry=entry;
-            this.argument=entry.isEmpty()?null:actor.read("argument");
             this.menu=menu;
         }
 
@@ -118,6 +144,8 @@ public final class Engine implements AutoCloseable {
                     if (closed || generation!=program || !actor.active()) { finish(Result.CANCELLED); return; }
                     if (queue.isEmpty()) { finish(Result.SUCCESS); return; }
                     if (--remaining<0) { finish(Result.LIMIT); return; }
+                    computed=null;
+                    rolls.clear();
                     queue.removeFirst().run(this);
                 }
             } catch (RuntimeException ex) {
@@ -126,14 +154,51 @@ public final class Engine implements AutoCloseable {
             }
         }
 
+        void stop() { finish(Result.SUCCESS); }
+        void repeat(int times,List<Program.Step> body) {
+            iteration(1,times,index,body);
+        }
+        private void iteration(int current,int times,int previous,List<Program.Step> body) {
+            if (current>times) { index=previous; return; }
+            index=current;
+            queue.addFirst(run->run.iteration(current+1,times,previous,body));
+            prepend(body);
+        }
+        void call(String id,Program.Value parameter) {
+            if (parameter!=null) {
+                var previous=argument;
+                var next=parameter.get(this);
+                if (next==null) { deny(); return; }
+                argument=next;
+                // The child guard runs immediately, before the queue advances to another step.
+                computed=null;
+                queue.addFirst(run->run.argument=previous);
+            }
+            call(id);
+        }
         public void deny() { finish(Result.DENIED); }
         void call(String id) {
             var group=generation.groups().get(id);
             if (group==null || group.permission()!=null && !authorized(group.permission())) { deny(); return; }
+            if (group.guard()!=null && !Boolean.TRUE.equals(group.guard().test(this))) { deny(); return; }
             prepend(group.steps());
         }
         void prepend(List<Program.Step> steps) {
             for (var step:steps.reversed()) queue.addFirst(step);
+        }
+        void await(Program.Rule rule,long interval,long duration,List<Program.Step> expired) {
+            poll(rule,interval,actor.nanos()+duration*1_000_000L,expired);
+        }
+        private void poll(Program.Rule rule,long interval,long deadline,List<Program.Step> expired) {
+            long left=deadline-actor.nanos();
+            if (left<=0) {
+                if (expired==null) finish(Result.TIMEOUT);
+                else prepend(expired);
+                return;
+            }
+            if (Boolean.TRUE.equals(rule.test(this)) || outcome.isDone()) return;
+            queue.addFirst(run->run.poll(rule,interval,deadline,expired));
+            delay(new Delay(Math.min(interval,(left+999_999L)/1_000_000L),false));
         }
         void delay(Delay delay) {
             if (menu && originalMenu!=menuVersion) { finish(Result.CANCELLED); return; }
@@ -150,13 +215,37 @@ public final class Engine implements AutoCloseable {
             permissions.add(permission);
             return true;
         }
+        private List<Program.Step> success,rejected;
+        void effect(Program.Step step,List<Program.Step> yes,List<Program.Step> no) {
+            success=yes;
+            rejected=no;
+            try { step.run(this); }
+            finally { success=null; rejected=null; }
+        }
+        void delivered(boolean accepted) {
+            if (accepted) {
+                if (success!=null) prepend(success);
+            } else if (rejected!=null) prepend(rejected);
+            else deny();
+        }
+        Boolean extensionCondition(String provider,String name,Object input) {
+            return input==null?null:actor.extensionCondition(provider,name,input);
+        }
+        void extensionAction(String provider,String name,Object input) {
+            if (!outcome.isDone()) delivered(input!=null && actor.extensionAction(provider,name,input));
+        }
         void deliver(String type,String target,Template text) {
             Program.RenderedItem item=null;
             if (type.equals("give") || type.equals("remove"))
                 item=generation.items().get(target).render(this::read);
-            if (!actor.effect(type,target,text==null?null:text.render(this::read),item)) deny();
+            Component message=text==null?null:text.render(this::read);
+            if (!outcome.isDone()) delivered(actor.effect(type,target,message,item));
         }
-        void write(Variables.Key key,String op,Object value,long ttl) {
+        Long ttl(Variables.Key key) { return frame.remaining(key,actor.now()); }
+        void write(Variables.Key key,String op,Program.Value operand,long ttl) {
+            Object value=operand==null?null:operand.get(this);
+            if (outcome.isDone()) return;
+            if (operand!=null && value==null) { deny(); return; }
             frame.write(key,op,value,ttl,actor.now());
         }
         void branch(Program.Rule condition,List<Program.Step> yes,List<Program.Step> no) {
@@ -165,6 +254,12 @@ public final class Engine implements AutoCloseable {
             if (outcome.isDone()) return;
             if (result==null) deny();
             else prepend(result?yes:no);
+        }
+        boolean spend() {
+            if (outcome.isDone()) return false;
+            if (--evaluations>=0) return true;
+            finish(Result.LIMIT);
+            return false;
         }
         Boolean evaluate(Program.Rule rule) {
             if (outcome.isDone()) return null;
@@ -182,7 +277,26 @@ public final class Engine implements AutoCloseable {
         }
         void count() { interactions++; }
         ZonedDateTime time() { return Instant.ofEpochMilli(actor.now()).atZone(generation.zone()); }
+        ZonedDateTime time(ZoneId zone) { return zone==null?time():time().withZoneSameInstant(zone); }
         public Object read(String name) {
+            if (name.equals("action_source")) return source;
+            if (name.equals("action_group")) return entry;
+            if (name.equals("repeat_index")) return index;
+            if (name.equals("chat_message")) return chat;
+            if (name.startsWith("calc_")) {
+                String id=name.substring(5);
+                if (computed!=null && computed.containsKey(id)) return computed.get(id);
+                var expression=generation.derived().get(id);
+                if (expression==null || calculating>=16 || !spend()) return null;
+                calculating++;
+                try {
+                    var value=expression.get(this);
+                    if (computed==null) computed=new HashMap<>();
+                    computed.put(id,value);
+                    return value;
+                }
+                finally { calculating--; }
+            }
             if (name.equals("argument")) return argument;
             if (name.equals("interactions")) return interactions;
             if (name.startsWith("var_"))

@@ -6,14 +6,19 @@ import java.util.*;
 import java.util.function.Function;
 
 /** 完整编译后的只读资源；所有引用在发布前解析。 */
-public record Program(Map<String,Group> groups,Map<String,Item> items,ZoneId zone,Set<String> menuTargets,Map<String,Object> conditions) {
+public record Program(Map<String,Group> groups,Map<String,Item> items,ZoneId zone,Set<String> menuTargets,Map<String,Object> conditions,Map<String,Value> derived) {
+    void requireFormula(String id) {
+        if (!derived.containsKey(id)) throw new IllegalArgumentException("未知派生变量 "+id);
+    }
     public Program {
         conditions=Map.copyOf(conditions);
+        derived=Map.copyOf(derived);
         groups=Map.copyOf(groups);
         items=Map.copyOf(items);
         menuTargets=Set.copyOf(menuTargets);
     }
-    public record Group(String permission,List<Step> steps) {
+    @FunctionalInterface public interface Value { Object get(Engine.Run run); }
+    public record Group(String permission,Rule guard,List<Step> steps) {
         public Group { steps=List.copyOf(steps); }
     }
     @FunctionalInterface public interface Step { void run(Engine.Run run); }

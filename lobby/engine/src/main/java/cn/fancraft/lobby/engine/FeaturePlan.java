@@ -44,7 +44,10 @@ public record FeaturePlan(Clock clock,Board board,Tab tab,Chat chat,Map<String,R
         }).toList();
     }
     public static FeaturePlan read(Map<String,String> root,Program program) throws IOException {
-        var conditions=new Conditions(Map.of(),program.items().keySet());
+        return ScopedValue.where(Template.FORMULAS,program::requireFormula).call(()->compile(root,program));
+    }
+    private static FeaturePlan compile(Map<String,String> root,Program program) throws IOException {
+        var conditions=new Conditions(program.conditions(),program.items().keySet());
         Fields time=section(root,"time");
         Clock clock=new Clock(choice(time,"mode","fixed","real","vanilla","cycle"),ZoneId.of(time.string("timezone")),
                 integer(time,"offset-ticks",-24000,24000),integer(time,"cycle-seconds",10,86400),

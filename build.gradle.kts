@@ -1,7 +1,7 @@
 plugins { base }
 
 group = "cn.fancraft"
-version = "0.10.1"
+version = "0.11.0"
 val adapters = listOf(project(":velocity"), project(":bridge:paper"), project(":bridge:fabric"))
 val protocol = project(":common:protocol")
 val official = listOf(project(":extensions:gsit"),project(":extensions:ip2region"))

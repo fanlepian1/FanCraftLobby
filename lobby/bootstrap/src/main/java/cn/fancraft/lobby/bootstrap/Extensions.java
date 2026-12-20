@@ -72,6 +72,15 @@ final class Extensions implements AutoCloseable {
                 m.call("task",job.action);
         }
     }
+    Boolean invoke(String provider,Player player,String key,Object input,boolean action) {
+        var module=modules.get(provider);
+        Boolean[] result={null};
+        if (module!=null) module.call(action?"action":"condition",()->{
+            if (action) result[0]=module.extension.action(player,key,input);
+            else result[0]=module.extension.condition(player,key,input);
+        });
+        return result[0];
+    }
     int itemFrame(String provider,Player player,String item,int size) {
         var module=modules.get(provider);
         int[] result={0};

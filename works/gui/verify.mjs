@@ -4,7 +4,7 @@ import {resolve,join} from 'node:path';
 import {createServer} from 'node:net';
 import {setTimeout as sleep} from 'node:timers/promises';
 import assert from 'node:assert/strict';
-const release='0.10.1';
+const release='0.11.0';
 const dist=resolve('build/distributions'),jar=dist+'/FanCraftLobby-'+release+'.jar';
 mkdirSync('cache/gui',{recursive:true});
 const cwd=mkdtempSync(resolve('cache/gui/forms-'));
@@ -120,6 +120,43 @@ forms.map(id=>`  fcl:menu/${id}:
     limit: 8
 `+(id==='dialog'?'    fallback: fcl:menu/servers\n':'')).join('');
 write(file,source);
+const flow='modules/shared/flow.yml';
+const script=`config-version: 1
+derived:
+  multiple: {op: multiply, args: [{read: var_session_value}, 3]}
+conditions:
+  fcl:condition/check:
+    type: extension
+    provider: MenuProbe
+    name: valid
+    input: {op: number, args: [{read: argument}]}
+actions:
+  fcl:action/compute:
+    condition: {type: compare, key: action_source, value: command}
+    steps:
+      - {type: set, key: session.value, value: {op: number, args: [{read: argument}]}}
+      - {type: call, group: fcl:action/child, with: {read: calc_multiple}}
+      - {type: require, condition: {type: compare, key: argument, value: "7"}}
+      - "message:flow_ok"
+  fcl:action/child:
+    - "delay:150ms"
+    - type: extension
+      provider: MenuProbe
+      name: save
+      input: {read: argument}
+      on-success: ["message:ok"]
+      on-rejected: ["message:rejected", stop]
+`;
+write(flow,script);
+const routes='modules/command/config.yml';
+write(routes,read(routes)+`
+  - name: compute
+    argument: number
+    cooldown-ms: 0
+    delay-ms: 100
+    condition: fcl:condition/check
+    action: fcl:action/compute
+`);
 execFileSync('java',['-jar',jar,'--check'],{cwd});
 try {
   const server=start('server',['-jar',jar,'--local']);
@@ -134,6 +171,29 @@ try {
   const menu=()=>expect('menu',/WINDOW \d+ (\d+) 18/);
   client.send('1');
   await client.wait(/CLIENT 1,0,/);
+  async function reloadFlow(body,re){
+    write(flow,body);
+    const mark=server.output.length;
+    server.send('fcl reload shared');
+    await server.wait(re,mark);
+    await sleep(400);
+  }
+  async function compute(n,allowed){
+    const mark=server.output.length;
+    client.send('act 0 compute '+n);
+    if(allowed) await server.wait(/ACTION save 21/,mark);
+    await sleep(650);
+    assert.equal((server.output.slice(mark).match(/ACTION save/g)??[]).length,allowed?1:0);
+  }
+  await compute(8,false);
+  await compute(7,true);
+  await reloadFlow(script.replace('var_session_value','calc_multiple'),/REJECTED/);
+  await compute(7,true);
+  await reloadFlow(script.replace('name: valid','name: disabled'),/RELOAD OK/);
+  await compute(7,false);
+  await reloadFlow(script,/RELOAD OK/);
+  await compute(7,true);
+  console.log('PASS command argument, named rule, expression, delayed extension, rollback and live shared reload');
   const old=(await menu()).split(' ')[2];
   const next=await expect('gui PICKUP 1 0',/WINDOW \d+ (\d+) 18/);
   assert.notEqual(next.split(' ')[2],old);

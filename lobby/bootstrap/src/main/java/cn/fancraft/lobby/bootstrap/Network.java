@@ -99,6 +99,7 @@ final class Network implements AutoCloseable {
         Sample s=e.metrics();
         return switch (key.substring(pos+1)) {
             case "status" -> e.access().text;
+            case "access" -> e.access().name();
             case "name" -> e.name();
             case "group" -> e.group();
             case "description" -> e.description();

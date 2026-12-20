@@ -20,5 +20,8 @@ class NetworkTest {
         assertEquals(true,Network.value(d,"online:b"));
         assertEquals("18.2",Network.value(d,"server_b_tps"));
         assertEquals("已满员",Network.value(d,"server_b_status"));
+        assertEquals("FULL",Network.value(d,"server_b_access"));
+        assertEquals("READY",Network.value(d,"server_a_access"));
+        assertNull(Network.value(d,"server_missing_access"));
     }
 }

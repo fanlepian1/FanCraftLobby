@@ -103,7 +103,7 @@ final class Lobby implements AutoCloseable {
         var terrain=safe?new HubPlan.World("generated",new HubPlan.Point(8.5,65,8.5,0,0),
                 List.of(),48,0,140,36,1,15,6000):plan.hub().world();
         world=new LobbyWorld(root,terrain);
-        if (!safe) gameplay=new Gameplay(store,sessions,local,config,plan,world,() -> tps);
+        if (!safe) gameplay=new Gameplay(store,sessions,local,config,plan,world,() -> tps,() -> CONTROL.info("DIAGNOSTICS {}",diagnostics()));
         MinecraftServer.setBrandName("FanCraftLobby");
         resources.own("modules",modules::close);
         registerModules(safe?null:plan.hub());
@@ -116,7 +116,7 @@ final class Lobby implements AutoCloseable {
         ready=true;
         if (!safe && !local && System.getenv("FCL_CONTROL_URI")!=null)
             gameplay.network.start(() -> !ready || maintenance || !store.healthy());
-        CONTROL.info("READY FanCraftLobby 0.10.1 Dev id={} auth={} safe={} 127.0.0.1:{} protocol={} java={} startupMs={} {}",
+        CONTROL.info("READY FanCraftLobby 0.11.0 Dev id={} auth={} safe={} 127.0.0.1:{} protocol={} java={} startupMs={} {}",
                 boot.id(),local?"LOCAL-TEST":"VELOCITY",safe,boot.port(),MinecraftServer.PROTOCOL_VERSION,
                 Runtime.version(),(System.nanoTime()-start)/1_000_000,diagnostics());
     }
@@ -426,7 +426,7 @@ final class Lobby implements AutoCloseable {
     private Path exportDiagnostics() throws IOException {
         Path reports=Files.createDirectories(root.resolve("logs/reports"));
         Path file=Files.createTempFile(reports,"diagnostics-",".txt");
-        var report=new StringBuilder("FanCraftLobby 0.10.1 Dev / API 0.7.0 / schema 1\n");
+        var report=new StringBuilder("FanCraftLobby 0.11.0 Dev / API 0.7.0 / schema 1\n");
         report.append("server=").append(boot.id()).append(" local=").append(local)
                 .append(" safe=").append(safe).append(" java=").append(Runtime.version())
                 .append(" protocol=").append(MinecraftServer.PROTOCOL_VERSION)

@@ -43,10 +43,10 @@ final class Community implements AutoCloseable {
         replace(plan);
     }
     void update(FeaturePlan next,Set<String> changed) {
-        if (changed.contains("command")) replace(next);
+        if (changed.contains("command") || changed.contains("shared")) replace(next);
         else {
             plan=new FeaturePlan(next.clock(),next.board(),next.tab(),next.chat(),plan.commands());
-            if (changed.contains("permissions") || changed.contains("shared")) cancelPending();
+            if (changed.contains("permissions")) cancelPending();
         }
     }
     private void cancelPending() {
@@ -134,13 +134,13 @@ final class Community implements AutoCloseable {
     private void execute(Player p,FeaturePlan.Route route,String arg) {
         var user=host.current(p);
         if (user==null || plan.commands().get(route.name())!=route) return;
-        if (!user.matches(route.condition())) { p.sendMessage("当前无法使用该命令。"); return; }
         if (!switch (route.argument()) {
             case "player" -> host.online(arg)!=null && user.visible(host.online(arg));
             case "number" -> arg.matches("-?[0-9]{1,12}");
             case "string" -> !arg.isBlank() && arg.length()<=128;
             default -> arg.isEmpty();
         }) { p.sendMessage("请检查命令参数。"); return; }
+        if (!user.matches(route.condition(),arg,null)) { p.sendMessage("当前无法使用该命令。"); return; }
         var s=states.computeIfAbsent(p,k->new State());
         long now=System.nanoTime();
         if (s.pending.containsKey(route.name()) || now<s.deadlines.getOrDefault(route.name(),Long.MIN_VALUE)
@@ -150,7 +150,7 @@ final class Community implements AutoCloseable {
         Runnable run=()->{
             s.pending.remove(route.name());
             if (user!=host.current(p) || route.permission()!=null && !user.allowed(route.permission())
-                    || !user.matches(route.condition())) return;
+                    || !user.matches(route.condition(),arg,null)) return;
             if (route.argument().equals("player")) {
                 var target=host.online(arg);
                 if (target==null || !user.visible(target)) return;
@@ -159,8 +159,7 @@ final class Community implements AutoCloseable {
                 p.sendMessage("移动已取消操作。"); return;
             }
             executed++;
-            user.argument=arg;
-            try { user.start(route.action()); } finally { user.argument=null; }
+            user.start(route.action(),false,"command",arg);
         };
         if (route.delay()==0) run.run();
         else {
@@ -193,7 +192,7 @@ final class Community implements AutoCloseable {
         var chat=plan.chat();
         event.setCancelled(true);
         if (user==null || chat.mode().equals("proxy")) return;
-        if (chat.mode().equals("off") || !user.matches(chat.condition())
+        if (chat.mode().equals("off") || !user.matches(chat.condition(),null,event.getRawMessage().strip())
                 || chat.permission()!=null && !user.allowed(chat.permission())) {
             p.sendMessage("当前不能发言。"); return;
         }
@@ -213,11 +212,7 @@ final class Community implements AutoCloseable {
         state.previous=key;
         Component name=Component.text(p.getUsername()).hoverEvent(user.render(chat.hover()));
         if (!chat.click().isEmpty()) name=name.clickEvent(ClickEvent.suggestCommand(chat.click().replace("%player_name%",p.getUsername())));
-        event.setFormattedMessage(chat.format().render(k -> switch (k) {
-            case "chat_message" -> text;
-            case "player_name" -> p.getUsername();
-            default -> user.read(k);
-        },name));
+        event.setFormattedMessage(user.chat(chat.format(),text,name));
         delivered++;
         event.setCancelled(false);
     }

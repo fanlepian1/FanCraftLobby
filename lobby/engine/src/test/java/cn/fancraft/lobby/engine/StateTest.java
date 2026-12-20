@@ -68,4 +68,26 @@ class StateTest {
         assertEquals(Result.HANDLED,service.route(new Input(3,"valid",false)));
         assertEquals(List.of("menu","npc"),events);
     }
+
+    @Test void mutationsPreserveExpiryAndFailedWritesKeepPreviousValue() {
+        var saved=new HashMap<String,StoredValue>();
+        var vars=new Variables(new HashMap<>(),Map.of(),(name,value)->{
+            if (value!=null && value.value().equals(13L)) throw new IllegalStateException("queue full");
+            saved.put(name,value);
+        });
+        var key=Variables.Key.parse("player.list");
+        var frame=vars.new Frame();
+        frame.write(key,"append","first",500,100);
+        frame.write(key,"append",9L,0,200);
+        frame.write(key,"discard","first",0,300);
+        assertEquals(new StoredValue(List.of(9L),600),saved.get("list"));
+        assertEquals(1L,frame.remaining(key,599));
+        assertNull(frame.remaining(key,600));
+        frame.write(key,"set",14L,0,700);
+        assertThrows(IllegalStateException.class,()->frame.write(key,"subtract",1L,0,701));
+        assertEquals(14L,frame.get(key,702));
+        frame.write(key,"set",Collections.nCopies(32,"bounded"),0,703);
+        assertThrows(IllegalArgumentException.class,()->frame.write(key,"append","too many",0,704));
+        assertEquals(32,((List<?>)frame.get(key,705)).size());
+    }
 }

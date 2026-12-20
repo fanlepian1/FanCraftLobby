@@ -183,7 +183,7 @@ final class NpcActor extends Entity {
     private void fire(Gameplay.User user,String key,long now) {
         String group=style.events().get(key);
         if (group!=null && roll(user,key,now)) {
-            user.start(group);
+            user.start(group,false,"npc",null);
             triggers++;
         }
     }

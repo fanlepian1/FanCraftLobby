@@ -21,6 +21,7 @@ public final class PlanLoader {
     }
     private final Registry registry;
     private final Map<String,Object> actions=new LinkedHashMap<>(),rules=new LinkedHashMap<>(),templates=new LinkedHashMap<>();
+    private final Map<String,Object> formulas=new LinkedHashMap<>();
     private final Map<String,Set<String>> links=new LinkedHashMap<>();
     private final Set<String> menuTargets=new HashSet<>();
     private final Conditions conditions=new Conditions(rules,templates.keySet());
@@ -72,6 +73,10 @@ public final class PlanLoader {
         var node=new Fields(data,path);
         if (!Integer.valueOf(1).equals(node.take("config-version"))) throw node.bad("版本应为 1");
         if (main && node.has("timezone")) zone=ZoneId.of(node.string("timezone"));
+        if (node.has("derived")) new Fields(node.take("derived"),"derived").all().forEach((key,value)->{
+            if (formulas.putIfAbsent(StoredValue.key(key),value)!=null || formulas.size()>128)
+                throw node.bad("派生变量重复或超过 128 项 "+key);
+        });
         merge(node,"actions",actions,"action");
         merge(node,"conditions",rules,"condition");
         merge(node,"items",templates,"item");
@@ -88,6 +93,35 @@ public final class PlanLoader {
     }
 
     private Program build() {
+        var derived=new HashMap<String,Value>();
+        var edges=new HashMap<String,Set<String>>();
+        formulas.forEach((key,value)->{
+            Set<String> references=new LinkedHashSet<>();
+            edges.put(key,references);
+            // Compile with a fresh rule cache so dependencies inside shared rules are captured.
+            var compiler=new Conditions(rules,templates.keySet());
+            var compiled=ScopedValue.where(Template.FORMULAS,(java.util.function.Consumer<String>)name->{
+                reference(name,formulas);
+                references.add(name);
+            }).call(()->Values.compile(value,compiler,0));
+            derived.put(key,compiled);
+        });
+        var checked=new HashMap<String,Integer>();
+        for (var key:edges.keySet()) formulaDepth(key,edges,new LinkedHashSet<>(),checked);
+        return ScopedValue.where(Template.FORMULAS,(java.util.function.Consumer<String>)name->reference(name,formulas))
+                .call(()->build(derived));
+    }
+    private int formulaDepth(String id,Map<String,Set<String>> edges,Set<String> path,Map<String,Integer> checked) {
+        if (checked.containsKey(id)) return checked.get(id);
+        if (!path.add(id) || path.size()>16) throw new IllegalArgumentException("派生变量循环或过深 "+path);
+        int depth=1;
+        for (var child:edges.get(id)) depth=Math.max(depth,1+formulaDepth(child,edges,path,checked));
+        if (depth>16) throw new IllegalArgumentException("派生变量超过 16 层 "+id);
+        path.remove(id);
+        checked.put(id,depth);
+        return depth;
+    }
+    private Program build(Map<String,Value> derived) {
         var groups=new HashMap<String,Group>();
         var items=new HashMap<String,Item>();
         for (String id:rules.keySet()) conditions.compile(id,0);
@@ -99,18 +133,20 @@ public final class PlanLoader {
             current=id;
             links.put(id,new LinkedHashSet<>());
             String permission=null;
+            Rule guard=null;
             Object list=value;
             if (value instanceof Map<?,?>) {
                 var f=new Fields(value,id);
                 if (f.has("permission")) permission=f.node();
+                if (f.has("condition")) guard=conditions.compile(f.take("condition"),0);
                 list=f.take("steps");
                 f.done();
             }
-            groups.put(id,new Group(permission,steps(list,1)));
+            groups.put(id,new Group(permission,guard,steps(list,1)));
         });
         var heights=new HashMap<String,Integer>();
         for (var id:actions.keySet()) height(id,new LinkedHashSet<>(),heights);
-        return new Program(groups,items,zone,menuTargets,rules);
+        return new Program(groups,items,zone,menuTargets,rules,derived);
     }
 
     private int height(String id,Set<String> path,Map<String,Integer> cache) {
@@ -191,6 +227,7 @@ public final class PlanLoader {
                 case "particle" -> "particle";
                 case "delay" -> "duration";
                 case "call" -> "group";
+                case "player-command","console-command","proxy-command" -> "command";
                 case "connect" -> "server";
                 case "open-menu" -> "menu";
                 case "give","remove" -> "item";
@@ -229,12 +266,32 @@ public final class PlanLoader {
             case "call" -> {
                 String id=reference(f.string("group"),actions);
                 links.get(current).add(id);
-                yield run -> run.call(id);
+                var argument=f.has("with")?Values.compile(f.take("with"),conditions,0):null;
+                yield run -> run.call(id,argument);
             }
             case "delay" -> {
                 var delay=f.duration("duration");
                 if (delay.amount()>(delay.ticks()?1200:60_000)) throw f.bad("延迟超过 60 秒");
                 yield run -> run.delay(delay);
+            }
+            case "wait-until" -> {
+                var rule=conditions.compile(f.take("condition"),0);
+                long interval=f.has("interval")?f.millis("interval"):500;
+                long duration=f.millis("timeout");
+                if (interval<100 || duration>60_000 || duration>interval*100)
+                    throw f.bad("等待最多 60 秒、100 轮，间隔至少 100ms");
+                var expired=f.has("on-timeout")?steps(f.take("on-timeout"),depth+1):null;
+                yield run->run.await(rule,interval,duration,expired);
+            }
+            case "stop" -> Engine.Run::stop;
+            case "require" -> {
+                var rule=conditions.compile(f.take("condition"),0);
+                yield run->{ if (!Boolean.TRUE.equals(rule.test(run))) run.deny(); };
+            }
+            case "repeat" -> {
+                if (!(f.take("times") instanceof Integer count) || count<1 || count>32) throw f.bad("重复次数 1～32");
+                var body=steps(f.take("steps"),depth+1);
+                yield run->run.repeat(count,body);
             }
             case "condition" -> {
                 Rule condition=conditions.compile(f.take("condition"),0);
@@ -244,14 +301,50 @@ public final class PlanLoader {
             }
             case "random" -> {
                 var choices=f.list("choices").stream().map(v -> steps(v,depth+1)).toList();
-                yield run -> run.prepend(choices.get(ThreadLocalRandom.current().nextInt(choices.size())));
+                if (!f.has("weights")) yield run -> run.prepend(choices.get(ThreadLocalRandom.current().nextInt(choices.size())));
+                var weights=f.list("weights");
+                if (weights.size()!=choices.size()) throw f.bad("权重与选项数不符");
+                int[] sums=new int[choices.size()];
+                for (int i=0;i<sums.length;i++) {
+                    if (!(weights.get(i) instanceof Integer n) || n<1 || n>1_000_000) throw f.bad("权重须为 1～1000000");
+                    sums[i]=(i==0?0:sums[i-1])+n;
+                }
+                yield run->{
+                    int n=ThreadLocalRandom.current().nextInt(sums[sums.length-1]);
+                    int i=0;
+                    while (n>=sums[i]) i++;
+                    run.prepend(choices.get(i));
+                };
             }
-            case "set","add","delete" -> {
+            case "set","add","subtract","toggle","append","discard","expire","persist","delete" -> {
                 var key=Variables.Key.parse(f.string("key"));
-                Object value=type.equals("delete")?null:new StoredValue(f.take("value"),0).value();
-                if (type.equals("add") && !(value instanceof Number)) throw f.bad("自增需要数值");
-                long ttl=!type.equals("delete") && f.has("ttl")?f.millis("ttl"):0;
+                boolean operand=Set.of("set","add","subtract","append","discard").contains(type);
+                Object rawValue=operand?f.take("value"):null;
+                if ((type.equals("add") || type.equals("subtract")) &&
+                        !(rawValue instanceof Number || rawValue instanceof Map<?,?>)) throw f.bad("增减需要数值");
+                if ((type.equals("append") || type.equals("discard")) && rawValue instanceof List<?>) throw f.bad("需要标量");
+                var value=operand?Values.compile(rawValue,conditions,0):null;
+                long ttl=type.equals("expire") || !Set.of("persist","delete").contains(type) && f.has("ttl")?f.millis("ttl"):0;
                 yield run -> run.write(key,type,value,ttl);
+            }
+            case "extension" -> {
+                String provider=f.string("provider"),name=StoredValue.key(f.string("name"));
+                var value=Values.compile(f.has("input")?f.take("input"):"",conditions,0);
+                yield run->run.extensionAction(provider,name,value.get(run));
+            }
+            case "player-command","console-command","proxy-command" -> {
+                String command=f.string("command");
+                boolean valid=switch (type) {
+                    case "player-command" -> Set.of("menu","spawn","hide","show","visibility").contains(command);
+                    case "console-command" -> command.equals("fcl diagnostics");
+                    default -> command.matches("server [a-z][a-z0-9_-]{0,31}");
+                };
+                if (!valid) throw f.bad("命令未授权 "+type);
+                String node="fcl.action."+type;
+                yield run->{
+                    if (!run.authorized(node)) run.deny();
+                    else run.deliver(type,command,null);
+                };
             }
             case "cooldown" -> {
                 String key=StoredValue.key(f.string("key"));
@@ -286,9 +379,14 @@ public final class PlanLoader {
             case "close-menu","spawn","visibility","menu-back" -> run -> run.deliver(type,null,null);
             default -> throw f.bad("未知或未授权动作 "+type);
         };
+        boolean effect=Set.of("give","remove","connect","open-menu","teleport","spawn","menu-back","visibility",
+                "extension","player-command","console-command","proxy-command","broadcast").contains(type);
+        var yes=effect && f.has("on-success")?steps(f.take("on-success"),depth+1):null;
+        var no=effect && f.has("on-rejected")?steps(f.take("on-rejected"),depth+1):null;
         f.done();
         return run -> {
             if (permission!=null && !run.authorized(permission)) run.deny();
+            else if (yes!=null || no!=null) run.effect(step,yes,no);
             else step.run(run);
         };
     }
