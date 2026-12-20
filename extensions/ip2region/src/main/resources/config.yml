@@ -1,2 +1,7 @@
 # 默认最多公开到省，运营商仅在 /ipinfo 管理查询中显示。
 public-city: false
+public-country: true
+public-province: true
+# 缓存仅在内存中，0 关闭
+cache-entries: 0
+cache-seconds: 300

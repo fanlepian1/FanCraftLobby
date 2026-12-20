@@ -1,0 +1,7 @@
+config-version: 1
+walk-speed: 0.1
+fly-speed: 0.05
+# permission: fcl.flight
+double-jump: {enabled: false, forward: 9, up: 9, cooldown: 1200ms}
+# pads:
+#   - {position: [10, 64, 10], forward: 12, up: 14, cooldown: 2s}

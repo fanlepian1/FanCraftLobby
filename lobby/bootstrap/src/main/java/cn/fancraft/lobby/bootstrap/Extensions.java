@@ -233,6 +233,10 @@ final class Extensions implements AutoCloseable {
         @Override public boolean allowed(Player p,String node) {
             return !closed && host.current(p)!=null && host.permitted(p,node);
         }
+        @Override public boolean interaction(Player p,String rule) {
+            var user=host.current(p);
+            return !closed && user!=null && user.travel.flag(rule);
+        }
         @Override public Registration own(Runnable release) {
             reserve();
             var handle=new Handle(Objects.requireNonNull(release));

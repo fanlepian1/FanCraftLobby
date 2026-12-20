@@ -8,7 +8,7 @@
 
 ## 坐姿与骑乘
 
-`FCL-GSit-0.14.0.jar` 读取 `extensions/FCL-GSit/config.yml`。以下为完整示例，默认需要对方同意才能叠坐。
+`FCL-GSit-0.15.0.jar` 读取 `extensions/FCL-GSit/config.yml`。以下为完整示例，默认需要对方同意才能叠坐。
 
 ```yaml
 sit: true
@@ -22,23 +22,36 @@ policy: consent
 max-layers: 3
 cooldown-ms: 600
 chairs: []
+require-permission: false
+empty-hand: false
+request-seconds: 15
 ```
 
 - 前四项分别控制 `/sit`、`/lay`、`/crawl`、`/spin`。重复命令或按 Shift 退出。stairs 和 slabs 允许用楼梯、半砖作为座位。测试时主手不要拿有右键动作的大厅物品。
 - chairs 可改成 `[[9.5, 64, 8.5, 1, 90]]`，五个值按顺序是 X、Y、Z、座位高度偏移、水平朝向。请按实际方块调整。
 - ride 控制玩家叠坐。policy 可选 consent、allow、deny、direct。建议使用 consent，让对方用 `/ride accept` 或 `/ride reject` 回应。max-layers 包含底层玩家，允许 2～8。cooldown-ms 范围 0～30000。
 
+- `require-permission: true` 时按动作分别授予 `fcl.gsit.sit`、`fcl.gsit.lay`、`fcl.gsit.crawl`、`fcl.gsit.spin`、`fcl.gsit.ride`。`empty-hand: true` 要求空手点座位。`request-seconds` 为同意请求的有效期，允许 3～60 秒。区域的 `pose` 和 `players` 规则也会影响姿态和叠坐。
+
 ## IP 地域查询
 
-`FCL-IP2Region-0.14.0.jar` 读取 `extensions/FCL-IP2Region/config.yml`。建议使用以下完整配置。
+`FCL-IP2Region-0.15.0.jar` 读取 `extensions/FCL-IP2Region/config.yml`。建议使用以下完整配置。
 
 ```yaml
+public-country: true
+public-province: true
 public-city: false
+cache-entries: 0
+cache-seconds: 300
 ```
 
 1. 自备有权使用的 IPv4 XDB，放到 `extensions/FCL-IP2Region/ip2region_v4.xdb`。开发包不含数据库。
 2. 启动后用 `fcl diagnostics` 检查 `xdb=ready`。只替换 XDB 文件时执行 `fcl reload` 触发异步重读。retained 表示更新失败但仍沿用旧库，unavailable 表示无可用库。
 3. 给需要查询的管理人员精确授予 `fcl.ipinfo`，在游戏内输入 `/ipinfo 玩家名`。本机回环或数据库无记录时得到未知值属于正常情况。不要用 IP 地域判断玩家身份。
+
+公开变量按国家、省、市独立控制。若需全部隐藏，将三个 public 开关都设为 false。`/ipinfo` 是独立的授权查询，只能查可见玩家，可能包含城市与运营商。查询仅在受信任代理转发下运行，跳过私网与回环地址。
+
+`cache-entries` 设为 0 关闭跨会话缓存，最大 4096 条。启用后，IPv4 地址和地域结果仅在内存中缓存，`cache-seconds` 允许 1～3600 秒。替换成功会清空缓存，失败保留原库。诊断中的 `regionQueries` 与 `regionHits` 可查看查询及命中次数。
 
 修改上面两个扩展的 YAML 后重启大厅。若不用地域查询，停服后移出该扩展 JAR 即可。
 

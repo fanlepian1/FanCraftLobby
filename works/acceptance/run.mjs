@@ -33,6 +33,13 @@ console.log(cwd);
 const begin=performance.now();
 stage(env,o.map??o.fixture,o.spawn?.split(',').map(Number));
 if(o.dynamic){
+  const [x,y,z]=o.spawn?.split(',').map(Number)??[8.5,65,8.5];
+  const areas=Array.from({length:100},(_,i)=>{
+    const a=x+(i%10-5)*6,b=z+(Math.floor(i/10)-5)*6;
+    return '  zone'+i+': {min: ['+a+','+(y-2)+','+b+'], max: ['+(a+5.9)+','+(y+4)+','+(b+5.9)+']}';
+  });
+  write('modules/region/config.yml','config-version: 1\nregions:\n'+areas.join('\n')+'\n');
+  write('modules/travel/config.yml','config-version: 1\nbossbar: {frames: ["Welcome %player_name%", "Zone %region%"], interval: 1s}\n');
   write('modules/announcement/config.yml',`config-version: 1
 interval: 3s
 rotation: [news, stats, title, reminder]
@@ -101,12 +108,13 @@ write('configs/network.yml','config-version: 1\nport: '+port+'\n');
 write('configs/performance.yml',read('configs/performance.yml').replace('chunk-view-distance: 3','chunk-view-distance: '+view));
 const world=cli('--world-apply','test');
 assert.match(world,/WORLD OK .*npc=25 holograms=20 menus=5/);
-const meta={dynamic:!!o.dynamic,version:'0.14.0',jarSHA256:sha(jar),clientSHA256:sha(client),
+const meta={dynamic:!!o.dynamic,version:'0.15.0',jarSHA256:sha(jar),clientSHA256:sha(client),
   start:new Date().toISOString(),platform:process.platform,kernel:os.release(),cpu:os.cpus()[0]?.model,
   availableProcessors:os.availableParallelism(),totalMemory:os.totalmem(),gc,view,seconds,warmup,flags,
   java:execFileSync(java,['--version'],{encoding:'utf8'}).split(/\r?\n/)[0],auth:'local loopback',protocol:'1.21.11',
   map:o.map?'external copy':'replacement fixture',scene:world.trim().split(' source=').pop(),
   preflightMs:Math.round(performance.now()-begin),extensions:o.bare?[]:['GSit','IP2Region'],xdb,
+  travel:o.dynamic?'100 indexed cuboids, per-player animated BossBar':null,
   messaging:o.dynamic?'10 chats/s, mentions, 4 rotating outputs every 3 s':null,
   playerWorkload:o.dynamic?'inherited group, first join, persistent badge and sounds preference':null,
   displayWorkload:o.dynamic?'20 animated, 20 personal, 2 visits ranking lines':null,guiAnimation:!!o.dynamic, engineWorkload:o.dynamic?'menu open, condition, session TTL, derived count, parameterized call, global add':null, workload:'15 mannequin + 10 villager, 20x4 holograms, 5x54 menus, 5 hotbar, 10 scoreboard lines and dynamic Tab'};

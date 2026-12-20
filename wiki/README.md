@@ -1,6 +1,6 @@
 # FanCraftLobby 服主配置 Wiki
 
-适用于 **0.14.0 Dev**。第一次使用先按 [README 开服](../README.md)，生成配置再对照本手册。所有大厅路径均从 **实际启动 JAR 的目录** 算起。压缩包中还有源码参考文件，修改它们不会改变运行中的大厅。
+适用于 **0.15.0 Dev**。第一次使用先按 [README 开服](../README.md)，生成配置再对照本手册。所有大厅路径均从 **实际启动 JAR 的目录** 算起。压缩包中还有源码参考文件，修改它们不会改变运行中的大厅。
 
 ## 第一次动手
 
@@ -21,6 +21,7 @@ fcl reload messages
 | 节点名、人数、端口、区块和实体视距 | `config.yml`、`configs/network.yml`、`configs/performance.yml` | [基础配置](basics.md) |
 | 模块、安全、日志、数据库、欢迎语 | `configs/modules.yml`、`configs/security.yml`、`configs/logger.yml`、`configs/storage.yml`、`configs/messages.yml` | [基础配置](basics.md) |
 | 地图、出生点、保护、天气、默认显隐 | `modules/world/config.yml`、`modules/protection/config.yml`、`modules/time/config.yml`、`modules/visibility/config.yml` | [地图与保护](world.md) |
+| 出生策略、Warp、区域、传送门、移动和常驻 BossBar | `modules/travel/config.yml`、`modules/region/config.yml`、`modules/movement/config.yml` | [大厅场景实战](travel.md) |
 | 动作、条件、物品、变量 | `modules/shared/engine.yml`、`modules/shared/lobby.yml`、自建共享 YAML | [动作与交互](interactions.md) |
 | NPC、选服菜单、快捷栏、命令 | `modules/npc/config.yml`、`modules/menu/config.yml`、`modules/hotbar/config.yml`、`modules/command/config.yml` | [动作与交互](interactions.md) |
 | 全息牌、计分板、Tab | `modules/hologram/config.yml`、`modules/scoreboard/config.yml`、`modules/tablist/config.yml` | [展示系统](display.md) |

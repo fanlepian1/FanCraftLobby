@@ -75,6 +75,20 @@ final class Network implements AutoCloseable {
         for (Entry e:data.servers()) if (e.id().equals(id)) return e;
         return null;
     }
+    boolean group(Player player,String group) {
+        var update=current();
+        if (update!=null) {
+            Entry best=null;
+            for (var e:update.directory().servers()) {
+                if (!e.group().equals(group) || e.access()!=Access.READY || e.online()==null
+                        || e.max()!=null && e.online()>=e.max()) continue;
+                if (best==null || e.online()<best.online()) best=e;
+            }
+            if (best!=null) return connect(player,best.id());
+        }
+        notify(player,"当前服务器组没有可用节点。");
+        return false;
+    }
     boolean connect(Player player,String target) {
         var update=current();
         var entry=update==null?null:find(update.directory(),target);

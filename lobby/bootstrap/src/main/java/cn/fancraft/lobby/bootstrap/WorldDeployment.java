@@ -22,6 +22,8 @@ final class WorldDeployment {
                 throw new IOException("地图修订缺少 "+scope+" 配置");
             active=active.select(revision,scope);
         }
+        for (String scope:List.of("travel","region","movement"))
+            if (revision.files().containsKey("modules/"+scope+"/config.yml")) active=active.select(revision,scope);
         return active;
     }
 
@@ -44,7 +46,7 @@ final class WorldDeployment {
                     throw new IOException("找不到完整备份");
                 next=overlay(current,folder);
             }
-            var plan=next.validate().content().hub();
+            var plan=next.validate().content();
             System.setProperty("minestom.shutdown-on-signal","false");
             MinecraftServer.init(new Auth.Offline());
             String info;
@@ -55,10 +57,12 @@ final class WorldDeployment {
         }
     }
 
-    private static String inspect(Path root,HubPlan plan) throws IOException {
+    private static String inspect(Path root,Gameplay.Content content) throws IOException {
+        var plan=content.hub();
         var world=new LobbyWorld(root,plan.world());
         List<HubPlan.Point> points=new ArrayList<>(plan.world().alternatives());
         points.add(plan.world().spawn());
+        content.travel().warps().values().forEach(w->points.add(w.point()));
         plan.npcs().values().forEach(n->{points.add(n.pos());points.addAll(n.style().route());});
         plan.labels().values().forEach(n->points.add(n.pos()));
         int chunks=0,regions=0;
@@ -89,9 +93,15 @@ final class WorldDeployment {
         for (var point:plan.world().alternatives()) if (!world.safe(LobbyWorld.pos(point)))
             throw new IOException("备选出生点不安全");
         for (var point:points) world.pin(LobbyWorld.pos(point));
+        world.decorations.sync(world.instance);
+        for (var entry:content.travel().warps().entrySet()) {
+            var pos=LobbyWorld.pos(entry.getValue().point());
+            if (!world.safe(pos) || content.travel().regions().at(pos.x(),pos.y(),pos.z()).stream().anyMatch(a->a.portal()!=null))
+                throw new IOException("传送点落地不安全或位于传送门内 "+entry.getKey());
+        }
         return "source="+plan.world().source()+" digest="+revision+" regions="+regions+" chunks="+chunks+
                 " loaded="+world.instance.getChunks().size()+" spawn="+world.spawn+" npc="+plan.npcs().size()+
-                " holograms="+plan.labels().size()+" menus="+plan.menus().size();
+                " holograms="+plan.labels().size()+" menus="+plan.menus().size()+world.decorations.summary()+" warps="+content.travel().warps().size();
     }
 
     /** Check Anvil location sectors without decoding every NBT payload or allocating the map in memory. */

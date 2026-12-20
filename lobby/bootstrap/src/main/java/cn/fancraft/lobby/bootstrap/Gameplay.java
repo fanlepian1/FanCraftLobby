@@ -73,7 +73,7 @@ final class Gameplay implements AutoCloseable {
             Files.copy(Objects.requireNonNull(stream),path);
         }
     }
-    record Content(Program program,HubPlan hub,FeaturePlan features) {}
+    record Content(Program program,HubPlan hub,FeaturePlan features,TravelPlan travel) {}
     static Content read(Path root) throws IOException {
         return read(ConfigFiles.capture(root).files());
     }
@@ -88,7 +88,7 @@ final class Gameplay implements AutoCloseable {
         for (var notice:features.messages().notices().values())
             if (notice.sound()!=null && !REGISTRY.sound(notice.sound()))
                 throw new IllegalArgumentException("公告音效不存在 "+notice.sound());
-        return new Content(program,hub,features);
+        return new Content(program,hub,features,TravelPlan.read(root,program,hub.world()));
     }
 
     private final Runnable logDiagnostics;
@@ -104,6 +104,7 @@ final class Gameplay implements AutoCloseable {
     final Network network;
     final Community community;
     final Bulletins bulletins;
+    final Navigation nav;
     Collection<User> audience() { return users.values(); }
     boolean announce(String name) { return bulletins.broadcast(audience(),name,System.nanoTime()/1_000_000); }
     final Extensions extensions;
@@ -127,6 +128,7 @@ final class Gameplay implements AutoCloseable {
         this.program=content.program();
         this.hub=content.hub();
         this.world=world;
+        nav=new Navigation(this,world,content.travel(),hub.protection().flight());
         scene=new Scene(world);
         network=new Network(store);
         displays=new Displays(world,content.features());
@@ -153,7 +155,10 @@ final class Gameplay implements AutoCloseable {
             community.relay();
             for (var user:users.values()) {
                 user.panel.pulse();
-                if (user.active()) user.inbox.pulse(now);
+                if (user.active()) {
+                    user.inbox.pulse(now);
+                    user.travel.pulse(now);
+                }
             }
         } }
     synchronized void labels() {
@@ -192,6 +197,8 @@ final class Gameplay implements AutoCloseable {
         if (notices) bulletins.reload(next.features().messages());
         config=settings;
         if (engine) program=next.program();
+        boolean travel=engine || !Collections.disjoint(changed,Set.of("region","travel","movement"));
+        if (travel) nav.plan=next.travel();
         hub=next.hub();
         var ids=entities?scene.firstKeys():Set.<String>of();
         for (var user:users.values()) {
@@ -204,7 +211,8 @@ final class Gameplay implements AutoCloseable {
             if (notices && !engine) user.inbox.clear();
             if (menu) user.panel.replace(hub,engine);
             if (changed.contains("permissions") && !user.allowed("fcl.vanish")) vanished.remove(user.profile.id());
-            if (commands) user.player.refreshCommands();
+            if (travel) user.travel.reset(true);
+            if (commands || travel) user.player.refreshCommands();
         }
         if (changed.contains("permissions")) refreshAll();
         if (refreshExtensions) extensions.each(cn.fancraft.lobby.api.FCLExtension::reload);
@@ -213,6 +221,7 @@ final class Gameplay implements AutoCloseable {
         if (closed || !sessions.current(profile.id(),player)) return;
         var old=users.put(profile.id(),new User(player,profile,data));
         if (old!=null) { old.close();vanished.remove(profile.id());refreshAll(); }
+        users.get(profile.id()).travel.arrive();
         extensions.each(ext -> ext.join(player));
         community.announce(player,users.get(profile.id()),true);
         player.refreshCommands();
@@ -259,14 +268,14 @@ final class Gameplay implements AutoCloseable {
     }
     synchronized boolean use(Player player,PlayerHand hand) {
         var user=current(player);
-        if (user==null) return false;
+        if (user==null || !user.travel.flag("items")) return false;
         if (user.panel.bookActive()) return true;
         String group=user.boundItem(hand,true);
         return group!=null && user.router.route(new Input(player.getAliveTicks(),"item:"+group,hand==PlayerHand.OFF))!=Result.PASS;
     }
     synchronized void swing(Player player,PlayerHand hand) {
         var user=current(player);
-        if (user==null) return;
+        if (user==null || !user.travel.flag("items")) return;
         String group=user.boundItem(hand,false);
         if (group==null) return;
         long sequence=player.getAliveTicks();
@@ -274,7 +283,7 @@ final class Gameplay implements AutoCloseable {
         // 等同一 tick 的实体攻击事件先仲裁，避免挥手再执行一次快捷栏动作。
         player.scheduleNextTick(ignored -> {
             synchronized (Gameplay.this) {
-                if (generation==program && current(player)==user && group.equals(user.boundItem(hand,false)))
+                if (generation==program && current(player)==user && user.travel.flag("items") && group.equals(user.boundItem(hand,false)))
                     user.router.route(new Input(sequence,"item:"+group,hand==PlayerHand.OFF));
             }
         });
@@ -293,6 +302,7 @@ final class Gameplay implements AutoCloseable {
     }
     synchronized void npc(Player player,Entity target,boolean right,PlayerHand hand) {
         var user=current(player);
+        if (user==null || !user.travel.flag("npc")) return;
         var label=scene.hologram(target);
         if (label!=null) {
             if (user==null || player.getOpenInventory()!=null || hand==PlayerHand.OFF) return;
@@ -317,7 +327,7 @@ final class Gameplay implements AutoCloseable {
     }
     synchronized void held(Player player,int slot) {
         var user=current(player);
-        if (user!=null && !user.panel.isOpen()) {
+        if (user!=null && user.travel.flag("items") && !user.panel.isOpen()) {
             String id=user.panel.bound(slot);
             if (id==null || !id.equals(player.getInventory().getItemStack(slot).getTag(ID))) return;
             var item=program.items().get(id);
@@ -361,7 +371,7 @@ final class Gameplay implements AutoCloseable {
         };
     }
     synchronized String diagnostics() {
-        return network.diagnostics()+pressure.diagnostics()+displays.diagnostics()+scene.diagnostics()+" routes="+community.routeCount()+extensions.diagnostics()+community.diagnostics()+
+        return network.diagnostics()+nav.diagnostics()+pressure.diagnostics()+displays.diagnostics()+scene.diagnostics()+" routes="+community.routeCount()+extensions.diagnostics()+community.diagnostics()+
             " boards="+users.values().stream().filter(u->u.view.enabled).count()+
             " engineUsers="+users.size()+" pending="+users.values().stream().mapToInt(u -> u.engine.pending()).sum()+
             " actionsOk="+succeeded+" denied="+denied+" failed="+failed+" cancelled="+cancelled+
@@ -387,7 +397,8 @@ final class Gameplay implements AutoCloseable {
     final class User implements Engine.Actor {
         final Displays.View view;
         final Player player;
-        private final PlayerStore.Profile profile;
+        final PlayerStore.Profile profile;
+        final Navigation.Session travel;
         private final long connected=System.nanoTime();
         final Engine engine;
         private final Variables.Frame values;
@@ -560,6 +571,7 @@ final class Gameplay implements AutoCloseable {
         void clearBar() { inbox.clear(); }
 
         void close() {
+            travel.close();
             scene.forget(player,this);
             view.clearBoard();
             extensions.each(ext -> ext.leave(player));
@@ -573,6 +585,7 @@ final class Gameplay implements AutoCloseable {
         User(Player player,PlayerStore.Profile profile,Map<String,StoredValue> data) {
             this.player=player;
             this.profile=profile;
+            travel=nav.new Session(this);
             var vars=new Variables(global,data,(key,value) -> {
                 if (!store.healthy()) throw new IllegalStateException("存储异常");
                 var future=store.variable(profile.id(),key,value);
@@ -644,7 +657,7 @@ final class Gameplay implements AutoCloseable {
             values.write(Variables.Key.parse("player."+key),"set",value,0,now());
         }
         boolean visible(Player target) {
-            return target==player || canSee(target) && (visibility.equals("all") ||
+            return target==player || !travel.hidden && canSee(target) && (visibility.equals("all") ||
                     visibility.equals("admins") && !local && config.permissions().admins().contains(target.getUuid()));
         }
         void refreshVisibility() {
@@ -671,12 +684,13 @@ final class Gameplay implements AutoCloseable {
             switches++;
             return true;
         }
+        void closePanel() { panel.close(); }
         boolean home() {
             long now=System.nanoTime();
             if (now<homeAt || !world.safe(world.spawn)) return false;
             homeAt=now+500_000_000L;
             panel.close();
-            player.teleport(world.spawn);
+            travel.land(world.spawn,"spawn");
             returns++;
             return true;
         }
@@ -719,6 +733,12 @@ final class Gameplay implements AutoCloseable {
                 case "player_last_join" -> profile.lastJoin();
                 case "player_session" -> (System.nanoTime()-connected)/1_000_000_000L;
                 case "player_vanished" -> vanished.contains(profile.id());
+                case "region" -> travel.region();
+                case "regions" -> travel.names();
+                case "warp" -> travel.warpName;
+                case "flying" -> player.isFlying();
+                case "world_time" -> world.instance.getTime();
+                case "weather" -> displays.weather();
                 case "language" -> language();
                 case "chat_channel" -> channel;
                 case "chat_server" -> config.boot().id();
@@ -767,6 +787,7 @@ final class Gameplay implements AutoCloseable {
                     var parts=target.split(" ",2);
                     return setting(parts[0],parts[1]);
                 }
+                case "warp" -> { return travel.warp(target); }
                 case "notice" -> { return inbox.send(target); }
                 case "message" -> player.sendMessage(text);
                 case "actionbar","title","subtitle" -> inbox.effect(action,text,3000);
@@ -782,7 +803,7 @@ final class Gameplay implements AutoCloseable {
                     String[] pos=target.split(",");
                     var point=player.getPosition().withCoord(Double.parseDouble(pos[0]),Double.parseDouble(pos[1]),Double.parseDouble(pos[2]));
                     if (player.getInstance()!=world.instance || !world.safe(point)) return false;
-                    player.teleport(point);
+                    return travel.land(point,"");
                 }
                 case "sound" -> player.playSound(Sound.sound(Objects.requireNonNull(SoundEvent.fromKey(target)),Sound.Source.MASTER,1,1));
                 case "link" -> player.sendMessage(Component.text(target).clickEvent(ClickEvent.openUrl(target)));

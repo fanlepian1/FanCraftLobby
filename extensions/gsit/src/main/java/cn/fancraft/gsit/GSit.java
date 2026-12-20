@@ -18,7 +18,8 @@ public final class GSit implements FCLExtension {
     private final Set<BlockVec> occupied=new HashSet<>();
     private Context context;
     private Set<String> enabled;
-    private int layers,delay;
+    private int layers,delay,timeout;
+    private boolean permissions,emptyHand;
     private String policy;
     private long changes;
 
@@ -31,6 +32,10 @@ public final class GSit implements FCLExtension {
         enabled=Set.copyOf(modes);
         layers=(int)cfg.get("max-layers");
         delay=(int)cfg.get("cooldown-ms");
+        timeout=(int)cfg.getOrDefault("request-seconds",15);
+        if (timeout<3 || timeout>60) throw new IllegalArgumentException("request-seconds 范围 3～60");
+        permissions=(boolean)cfg.getOrDefault("require-permission",false);
+        emptyHand=(boolean)cfg.getOrDefault("empty-hand",false);
         policy=(String)cfg.get("policy");
         if (layers<2 || layers>8 || delay<0 || delay>30000 ||
                 !Set.of("direct","consent","allow","deny").contains(policy)) throw new IllegalArgumentException();
@@ -53,7 +58,7 @@ public final class GSit implements FCLExtension {
         return true;
     }
     @Override public void block(Player p,BlockVec pos) {
-        if (!enabled.contains("sit") || p.isSneaking() || !p.getInstance().isChunkLoaded(pos)) return;
+        if (!enabled.contains("sit") || emptyHand && !p.getItemInMainHand().isAir() || p.isSneaking() || !p.getInstance().isChunkLoaded(pos)) return;
         Seat seat=seats.get(pos);
         if (seat==null) {
             var block=p.getInstance().getBlock(pos);
@@ -67,9 +72,13 @@ public final class GSit implements FCLExtension {
         if (!p.getInstance().getBlock(pos.add(0,1,0)).isAir()) return;
         toggle(p,"sit",seat);
     }
+    private boolean permitted(Player p,String mode) {
+        return context.interaction(p,"pose") && (!permissions || context.allowed(p,"fcl.gsit."+mode));
+    }
     private void toggle(Player p,String name,Seat seat) {
         Pose existing=active.get(p);
         if (existing!=null && existing.name().equals(name)) { reset(p); return; }
+        if (!permitted(p,name)) { p.sendMessage("当前无法使用这个姿态。"); return; }
         if (!ready(p) || p.isFlying() || p.getOpenInventory()!=null) return;
         var at=p.getPosition();
         BlockVec key=seat==null?new BlockVec(at.x(),at.y(),at.z()):seat.block();
@@ -129,7 +138,8 @@ public final class GSit implements FCLExtension {
     }
     private boolean nearby(Player p,Player other) {
         return p!=other && p.isOnline() && other.isOnline() && p.getInstance()==other.getInstance() &&
-                p.getPosition().distance(other.getPosition())<=4 && context.visible(p,other) && context.visible(other,p);
+                permitted(p,"ride") && context.interaction(other,"pose") && context.interaction(p,"players") &&
+                context.interaction(other,"players") && p.getPosition().distance(other.getPosition())<=4 && context.visible(p,other) && context.visible(other,p);
     }
     @Override public void target(Player p,Player other) {
         if (!enabled.contains("ride") || !nearby(p,other) || !ready(p)) return;
@@ -137,8 +147,8 @@ public final class GSit implements FCLExtension {
         if (policy.equals("consent")) {
             var previous=requests.get(other);
             if (previous!=null && previous.expires()>System.nanoTime()) return;
-            requests.put(other,new Request(p,System.nanoTime()+15_000_000_000L));
-            other.sendMessage(p.getUsername()+" 想骑乘你，15 秒内使用 /ride accept 或 /ride reject");
+            requests.put(other,new Request(p,System.nanoTime()+timeout*1_000_000_000L));
+            other.sendMessage(p.getUsername()+" 想骑乘你，"+timeout+" 秒内使用 /ride accept 或 /ride reject");
         } else attach(p,other);
     }
     private void attach(Player p,Player other) {
@@ -178,7 +188,7 @@ public final class GSit implements FCLExtension {
         requests.values().removeIf(r->r.expires()<System.nanoTime());
         for (Player p:List.copyOf(active.keySet())) {
             var pose=active.get(p);
-            if (pose!=null && (!p.isOnline() || pose.mount()!=null && p.getVehicle()!=pose.mount() ||
+            if (pose!=null && (!p.isOnline() || !permitted(p,pose.name()) || p.isFlying() || pose.mount()!=null && p.getVehicle()!=pose.mount() ||
                     pose.mount() instanceof Player other && !nearby(p,other))) reset(p);
         }
     }

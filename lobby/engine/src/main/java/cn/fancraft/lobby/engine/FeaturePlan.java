@@ -8,8 +8,16 @@ import static cn.fancraft.lobby.engine.HubPlan.section;
 
 /** All templates and command targets are validated before publishing a new snapshot. */
 public record FeaturePlan(Clock clock,DisplayPlan.Board board,DisplayPlan.Tab tab,Chat chat,MessagePlan messages,Map<String,Route> commands) {
-    public static final List<String> FILES=List.of("time","scoreboard","tablist","chat","command","announcement");
-    public record Clock(String mode,ZoneId zone,int offset,int period,String weather) {
+    public static final List<String> FILES=List.of("time","scoreboard","tablist","chat","command","announcement","travel","region","movement");
+    public record Clock(String mode,ZoneId zone,int offset,int period,String weather,NavigableMap<LocalTime,String> schedule) {
+        public Clock(String mode,ZoneId zone,int offset,int period,String weather) {
+            this(mode,zone,offset,period,weather,Collections.emptyNavigableMap());
+        }
+        public String weatherAt(Instant instant) {
+            if (schedule.isEmpty()) return weather;
+            var value=schedule.floorEntry(instant.atZone(zone).toLocalTime());
+            return (value==null?schedule.lastEntry():value).getValue();
+        }
         public long ticks(Instant now,long elapsedMillis,int base) {
             long value=switch (mode) {
                 case "real" -> now.atZone(zone).toLocalTime().toSecondOfDay()*24000L/86400-6000;
@@ -22,7 +30,7 @@ public record FeaturePlan(Clock clock,DisplayPlan.Board board,DisplayPlan.Tab ta
     public record Chat(String mode,String permission,int length,int delay,int repeat,Template format,Template hover,
                        String click,Program.Rule condition,Template first,Template join,Template quit,MessagePlan.Social social) {}
     public record Route(String name,List<String> aliases,String permission,String action,String argument,
-                        int cooldown,int delay,boolean cancelOnMove,boolean hidden,Program.Rule condition) {}
+                        int cooldown,int delay,boolean cancelOnMove,boolean hidden,Program.Rule condition,Map<String,String> subcommands) {}
     private static int integer(Fields f,String key,int min,int max) {
         if (f.take(key) instanceof Integer n && n>=min && n<=max) return n;
         throw f.bad(key+" 范围 "+min+"～"+max);
@@ -38,9 +46,18 @@ public record FeaturePlan(Clock clock,DisplayPlan.Board board,DisplayPlan.Tab ta
     private static FeaturePlan compile(Map<String,String> root,Program program) throws IOException {
         var conditions=new Conditions(program.conditions(),program.items().keySet());
         Fields time=section(root,"time");
+        var schedule=new TreeMap<LocalTime,String>();
+        if (time.has("weather-schedule")) for (var raw:time.list("weather-schedule")) {
+            var slot=new Fields(raw,"weather-schedule");
+            String key=slot.string("at");
+            if (!key.matches("[0-2][0-9]:[0-5][0-9]") ||
+                    schedule.putIfAbsent(LocalTime.parse(key),choice(slot,"weather","clear","rain","thunder"))!=null)
+                throw slot.bad("无效或重复的时间");
+            slot.done();
+        }
         Clock clock=new Clock(choice(time,"mode","fixed","real","vanilla","cycle"),ZoneId.of(time.string("timezone")),
                 integer(time,"offset-ticks",-24000,24000),integer(time,"cycle-seconds",10,86400),
-                choice(time,"weather","clear","rain","thunder"));
+                choice(time,"weather","clear","rain","thunder"),Collections.unmodifiableNavigableMap(schedule));
         time.done();
         var displays=new DisplayPlan(program);
         var board=displays.board(section(root,"scoreboard"));
@@ -59,7 +76,7 @@ public record FeaturePlan(Clock clock,DisplayPlan.Board board,DisplayPlan.Tab ta
         c.done();
         Fields commands=section(root,"command");
         var names=new HashSet<>(List.of("spawn","menu","show","hide","visibility","fcl","fancraftlobby","scoreboard",
-                "channel","global","msg","reply","ignore","unignore","announce","language","profile","settings","badge","vanish","playerctl","sit","lay","crawl","spin","ride","ipinfo","fclretry","server"));
+                "warp","warps","back","portal","fly","setwarp","delwarp","channel","global","msg","reply","ignore","unignore","announce","language","profile","settings","badge","vanish","playerctl","sit","lay","crawl","spin","ride","ipinfo","fclretry","server"));
         Map<String,Route> routes=new LinkedHashMap<>();
         for (Object entry:commands.list("routes")) {
             Fields f=new Fields(entry,"command/routes");
@@ -69,10 +86,16 @@ public record FeaturePlan(Clock clock,DisplayPlan.Board board,DisplayPlan.Tab ta
                 if (!cmd.matches("[a-z][a-z0-9_-]{0,31}") || !names.add(cmd)) throw f.bad("命令冲突或无效 "+cmd);
             String action=f.string("action");
             if (!program.groups().containsKey(action)) throw f.bad("未知动作 "+action);
+            var subcommands=new TreeMap<String,String>();
+            TravelPlan.entries(f,"subcommands",32).forEach((key,value)->{
+                if (!(value instanceof String group) || !program.groups().containsKey(group)) throw f.bad("未知子命令动作 "+value);
+                subcommands.put(TravelPlan.id(key),group);
+            });
+            if (!subcommands.isEmpty() && f.has("argument")) throw f.bad("子命令与 argument 不能同时配置");
             var route=new Route(name,aliases,f.has("permission")?f.node():null,action,
                     f.has("argument")?choice(f,"argument","string","number","player"):"none",
                     integer(f,"cooldown-ms",0,60000),integer(f,"delay-ms",0,60000),f.flag("cancel-on-move"),f.flag("hidden"),
-                    f.has("condition")?conditions.compile(f.take("condition"),0):null);
+                    f.has("condition")?conditions.compile(f.take("condition"),0):null,Collections.unmodifiableMap(subcommands));
             f.done();
             routes.put(name,route);
         }

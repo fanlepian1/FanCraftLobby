@@ -6,10 +6,10 @@
 
 | 实例 | 示例地址 | 从开发包复制什么 |
 | --- | --- | --- |
-| Velocity 入口 | 公网游戏端口 25565 | `velocity/plugins/FanCraftVelocity-0.14.0.jar` 放到代理 plugins |
-| lobby | 127.0.0.1:25566 | 独立启动 `lobby/FanCraftLobby-0.14.0.jar` |
-| survival | 127.0.0.1:25567 | `paper/plugins/FanCraftBridge-Paper-0.14.0.jar` 放到 Paper plugins |
-| fabric | 127.0.0.1:25568 | `fabric/mods/FanCraftBridge-Fabric-0.14.0.jar` 放到 Fabric 服务端 mods |
+| Velocity 入口 | 公网游戏端口 25565 | `velocity/plugins/FanCraftVelocity-0.15.0.jar` 放到代理 plugins |
+| lobby | 127.0.0.1:25566 | 独立启动 `lobby/FanCraftLobby-0.15.0.jar` |
+| survival | 127.0.0.1:25567 | `paper/plugins/FanCraftBridge-Paper-0.15.0.jar` 放到 Paper plugins |
+| fabric | 127.0.0.1:25568 | `fabric/mods/FanCraftBridge-Fabric-0.15.0.jar` 放到 Fabric 服务端 mods |
 | 节点控制连接 | 127.0.0.1:25580 | 由 FanCraftVelocity 提供，禁止对公网开放 |
 
 开发包不附带 Velocity、Paper 或 Fabric 服务端本体。先准备各端运行环境，按各项目要求完成初始化，再停服配置。大厅、代理插件与 Paper 桥使用 Java 25。首次联调建议所有游戏端先使用 Minecraft 1.21.11。仅有一个子服时删掉下面两份配置中不用的节点，并同步移除选服菜单相应按钮。
@@ -34,6 +34,8 @@ bungee-plugin-message-channel = false
 ```
 
 这是正版登录示例。认证在代理完成，第三方认证或皮肤站需另配代理侧方案。`forwarding.secret` 中的值用于验证代理转发的玩家身份，下文称为**转发密钥**。按 [Velocity 转发指南](https://docs.papermc.io/velocity/player-information-forwarding/) 和 [后端安全指南](https://docs.papermc.io/velocity/security/) 配置防火墙和入口限制。
+
+要把门内玩家送到可用的子服，可按[传送门示例](travel.md)指定节点或服务器组。组传送选取有在线人数、状态为 READY 且未满员的最低人数节点，最终仍由代理检查。大厅 `--local` 模式不能转服。
 
 ## 2. 代理配置节点目录
 
@@ -94,7 +96,7 @@ export FCL_FORWARDING_SECRET
 read -rsp '大厅节点令牌 ' FCL_NODE_TOKEN
 echo
 export FCL_NODE_TOKEN
-java -jar FanCraftLobby-0.14.0.jar
+java -jar FanCraftLobby-0.15.0.jar
 ```
 
 这个例子对应第 5 步的大厅启动命令，只需启动一次。长期运行时建议通过服务管理器为每个进程注入独立的变量，避免终端断开后丢失配置。
@@ -104,11 +106,11 @@ java -jar FanCraftLobby-0.14.0.jar
 只对已经限制为代理可访问的后端操作。两端的 `server.properties` 分别设置 `server-ip=127.0.0.1`、对应的 server-port 和 `online-mode=false`。代理继续负责身份验证。
 
 - **Paper 1.21.11**　在 `spigot.yml` 关闭 settings.bungeecord。在 `config/paper-global.yml` 设置 `proxies.velocity.enabled` 为 true、`proxies.velocity.online-mode` 与代理一致、`proxies.velocity.secret` 为转发密钥的实际内容。不要把节点令牌填在这里。
-- **Fabric**　安装与游戏版本匹配的 Fabric API，并另外安装兼容的 FabricProxy-Lite，在 `config/FabricProxy-Lite.toml` 的 secret 中填入转发密钥。FanCraftBridge 只提供状态，不负责转发登录。Fabric 桥在 [25 个版本的单服验证](../docs/results/fabric-0.14.0.json) 中使用同一 JAR。[版本与 Java 对照](../docs/29-Fabric多版本桥.md)列出了具体范围。26.x 子服与 1.21.11 大厅间的客户端协议兼容需另外解决。
+- **Fabric**　安装与游戏版本匹配的 Fabric API，并另外安装兼容的 FabricProxy-Lite，在 `config/FabricProxy-Lite.toml` 的 secret 中填入转发密钥。FanCraftBridge 只提供状态，不负责转发登录。Fabric 桥在 [25 个版本的单服验证](../docs/results/fabric-0.15.0.json) 中使用同一 JAR。[版本与 Java 对照](../docs/29-Fabric多版本桥.md)列出了具体范围。26.x 子服与 1.21.11 大厅间的客户端协议兼容需另外解决。
 
 ## 5. 启动与验收
 
-1. 确认大厅已初始化且本机测试实例已停止。先启动代理，观察 `CONTROL ready`。再启动子服和大厅。大厅目录执行 `java -jar FanCraftLobby-0.14.0.jar`，正式启动不加 `--local`。
+1. 确认大厅已初始化且本机测试实例已停止。先启动代理，观察 `CONTROL ready`。再启动子服和大厅。大厅目录执行 `java -jar FanCraftLobby-0.15.0.jar`，正式启动不加 `--local`。
 2. 大厅应显示 `auth=VELOCITY`。等待两个探测周期，再在大厅控制台执行 `fcl diagnostics`。启用 REQUIRED 时检查 survival、fabric 是否为 `READY/AUTHENTICATED`。只看到代理登录成功不代表控制连接已就绪。
 3. 客户端连接代理的 25565，用 `/servers` 分别进入两台子服。更改 ID 后别忘了调整 [选服动作和变量](interactions.md)。若仅有大厅在线而选服数据未知，先看 `network=disabled` 或 `network=stale`，再查令牌和控制地址。
 4. 已装桥的子服可创建空文件 `plugins/FanCraftBridge/maintenance`（Paper）或 `config/fancraft/maintenance`（Fabric）通知代理维护。结束后移除该标记，等待探测恢复。

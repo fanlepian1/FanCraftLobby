@@ -117,6 +117,10 @@ final class Conditions {
                 yield run->id.equals(run.read("hand"));
             }
             case "region" -> {
+                if (f.has("id")) {
+                    var id=TravelPlan.id(f.string("id"));
+                    yield run -> run.read("regions") instanceof String names?Arrays.asList(names.split(",")).contains(id):null;
+                }
                 var a=HubPlan.point(f.take("from"));
                 var b=HubPlan.point(f.take("to"));
                 yield run->{

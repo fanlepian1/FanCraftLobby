@@ -1,0 +1,8 @@
+config-version: 1
+# legacy 沿用 world 备选出生点。其他模式和玩家条件见 wiki/travel.md
+arrival: {mode: legacy}
+boundary: spawn
+cooldown: 1s
+back: true
+warps: {}
+interactions: {items: true, npc: true, players: true, blocks: true, pose: true, jump: true}

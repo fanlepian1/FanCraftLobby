@@ -4,7 +4,7 @@ import {resolve,join} from 'node:path';
 import {createServer} from 'node:net';
 import {setTimeout as sleep} from 'node:timers/promises';
 import assert from 'node:assert/strict';
-const release='0.14.0';
+const release='0.15.0';
 const dist=resolve('build/distributions'),jar=dist+'/FanCraftLobby-'+release+'.jar';
 mkdirSync('cache/players',{recursive:true});
 const cwd=mkdtempSync(resolve('cache/players/probe-'));
@@ -104,7 +104,14 @@ try {
   await reload(policy,/RELOAD OK/);
   client.send('0');
   await client.wait(/CLIENT 0,0,/);
-  await diag(/engineUsers=0/);
+  // The socket close is asynchronous. Wait for both sessions to leave before reconnecting.
+  const disconnected=server.output.length;
+  for(let i=0;i<30;i++){
+    server.send('fcl diagnostics');
+    await sleep(100);
+    if(/DIAGNOSTICS .*online=0 .*engineUsers=0 /.test(server.output.slice(disconnected))) break;
+  }
+  assert.match(server.output.slice(disconnected),/DIAGNOSTICS .*online=0 .*engineUsers=0 /);
   const at=client.output.length;
   client.send('1');
   await client.wait(/CLIENT 1,0,/,at);

@@ -5,3 +5,7 @@ timezone: Asia/Shanghai
 offset-ticks: 0
 cycle-seconds: 1200
 weather: clear
+# 按 timezone 每天重复，跨午夜继承前一时段
+# weather-schedule:
+#   - {at: "06:00", weather: clear}
+#   - {at: "21:00", weather: rain}

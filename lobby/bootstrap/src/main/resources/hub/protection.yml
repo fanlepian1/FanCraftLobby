@@ -4,3 +4,8 @@ game-mode: ADVENTURE
 # 默认关闭全员飞行和玩家互撞，重启生效。
 allow-flight: false
 collision: false
+# 入厅状态
+health: 20
+food: 20
+level: 0
+extinguish: true

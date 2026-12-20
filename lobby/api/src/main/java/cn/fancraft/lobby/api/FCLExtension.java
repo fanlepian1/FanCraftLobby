@@ -13,6 +13,7 @@ public interface FCLExtension extends AutoCloseable {
         String name();
         Path directory();
         boolean allowed(Player player,String permission);
+        default boolean interaction(Player player,String rule) { return true; }
         /** 交由宿主在停用时逆序释放。返回的句柄可提前关闭，重复关闭无效。 */
         Registration own(Runnable release);
         /** 共享秒级调度器。回调不可执行阻塞 I/O。 */

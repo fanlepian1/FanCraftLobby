@@ -1,0 +1,3 @@
+config-version: 1
+# 空映射关闭所有区域与传送门。
+regions: {}

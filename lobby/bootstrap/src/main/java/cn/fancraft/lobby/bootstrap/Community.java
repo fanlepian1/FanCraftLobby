@@ -48,6 +48,8 @@ final class Community implements AutoCloseable {
         for (String command:List.of("channel","global","msg","reply","ignore","unignore","announce","language"))
             fixed.add(register(command,List.of(),command.equals("announce")?"fcl.announce":null,false,
                     (p,args)->chat.command(host.current(p),command,args)));
+        for (String name:List.of("warp","warps","back","fly","portal"))
+            fixed.add(register(name,List.of(),null,false,(p,args)->host.current(p).travel.command(name,args)));
         replace(plan);
     }
     void update(FeaturePlan next,Set<String> changed) {
@@ -98,7 +100,24 @@ final class Community implements AutoCloseable {
                 (input!=null || !hidden && (permission==null || host.permitted(p,permission))));
         var args=ArgumentType.StringArray("args");
         var route=plan.commands().get(name);
-        if (route!=null && route.argument().equals("player") || name.equals("msg") || name.equals("ignore") || name.equals("ride") || name.equals("ipinfo")) {
+        if (route!=null && !route.subcommands().isEmpty() || Set.of("warp","delwarp","portal","channel").contains(name)) {
+            args.setSuggestionCallback((sender,ctx,suggestion)->{
+                synchronized (host) {
+                    if (!(sender instanceof Player p) || host.current(p)==null || permission!=null && !host.permitted(p,permission)) return;
+                    var user=host.current(p);
+                    if (route!=null && !user.matches(route.condition())) return;
+                    var values=switch (name) {
+                        case "portal" -> List.of("confirm","cancel");
+                        case "channel" -> plan.chat().social().channels().values().stream()
+                                .filter(c->c.permission()==null || user.allowed(c.permission())).map(MessagePlan.Channel::id).toList();
+                        default -> route==null?user.travel.warps():List.copyOf(route.subcommands().keySet());
+                    };
+                    String input=suggestion.getInput();
+                    for (var id:values) if (id.startsWith(input.substring(input.lastIndexOf(' ')+1)))
+                        suggestion.addEntry(new net.minestom.server.command.builder.suggestion.SuggestionEntry(id));
+                }
+            });
+        } else if (route!=null && route.argument().equals("player") || name.equals("msg") || name.equals("ignore") || name.equals("ride") || name.equals("ipinfo")) {
             args.setSuggestionCallback((sender,ctx,suggestion)->{
                 synchronized (host) {
                     if (!(sender instanceof Player viewer) || permission!=null && !host.permitted(viewer,permission)) return;
@@ -147,7 +166,7 @@ final class Community implements AutoCloseable {
             case "player" -> host.online(arg)!=null && user.visible(host.online(arg));
             case "number" -> arg.matches("-?[0-9]{1,12}");
             case "string" -> !arg.isBlank() && arg.length()<=128;
-            default -> arg.isEmpty();
+            default -> arg.isEmpty() || route.subcommands().containsKey(arg);
         }) { p.sendMessage("请检查命令参数。"); return; }
         if (!user.matches(route.condition(),arg,null)) { p.sendMessage("当前无法使用该命令。"); return; }
         var s=states.computeIfAbsent(p,k->new State());
@@ -168,7 +187,7 @@ final class Community implements AutoCloseable {
                 p.sendMessage("移动已取消操作。"); return;
             }
             executed++;
-            user.start(route.action(),false,"command",arg);
+            user.start(route.subcommands().getOrDefault(arg,route.action()),false,"command",arg);
         };
         if (route.delay()==0) run.run();
         else {

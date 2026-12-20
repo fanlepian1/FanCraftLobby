@@ -48,6 +48,13 @@ public final class Load {
         Thread.startVirtualThread(this::read);
     }
 
+    // The bundled FixedBitSet writer calls toByteArray(), which normally strips all trailing zeros.
+    // Protocol 774 still requires exactly three bytes for an empty 20-bit acknowledgement field.
+    private static final class EmptyAcknowledgements extends BitSet {
+        private static final long serialVersionUID=1L;
+        @Override public byte[] toByteArray() { return new byte[3]; }
+    }
+
     private synchronized void send(ClientPacket packet) throws IOException {
         output.clear();
         PacketWriting.writeFramedPacket(output,state,packet,threshold);
@@ -322,7 +329,7 @@ public final class Load {
                 if(acceptance && line.startsWith("chat ")) {
                     int sequence=Integer.parseInt(line.substring(5));
                     for(int i=sequence%5;i<bots.size();i+=5) bots.get(i).send(new ClientChatMessagePacket(
-                            "Lobby "+sequence+" @FclProbe0",System.currentTimeMillis(),0,null,0,new BitSet(),(byte)0));
+                            "Lobby "+sequence+" @FclProbe0",System.currentTimeMillis(),0,null,0,new EmptyAcknowledgements(),(byte)0));
                     continue;
                 }
                 if(features && line.startsWith("act ")) {
@@ -333,7 +340,9 @@ public final class Load {
                         bot.send(new ClientInputPacket(false,false,false,false,false,true,false));
                         bot.send(new ClientInputPacket(false,false,false,false,false,false,false));
                     } else if(action.startsWith("say ")) {
-                        bot.send(new ClientChatMessagePacket(action.substring(4),System.currentTimeMillis(),0,null,0,new BitSet(),(byte)0));
+                        bot.send(new ClientChatMessagePacket(action.substring(4),System.currentTimeMillis(),0,null,0,new EmptyAcknowledgements(),(byte)0));
+                    } else if(action.equals("jump")) {
+                        bot.send(new ClientPlayerAbilitiesPacket((byte)2));
                     } else if(action.equals("seat")) {
                         bot.send(new ClientHeldItemChangePacket((short)1));
                         bot.send(new ClientPlayerBlockPlacementPacket(PlayerHand.MAIN,new Pos(9,64,8),

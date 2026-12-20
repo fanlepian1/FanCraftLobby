@@ -10,6 +10,40 @@ final class NpcEditor {
     static final String FILE="modules/npc/config.yml";
     private NpcEditor() {}
 
+    @SuppressWarnings("unchecked")
+    static ConfigFiles warp(ConfigFiles original,String command,Pos at) {
+        var args=command.strip().split(" +");
+        if (args.length<2 || !args[1].matches("[a-z][a-z0-9_-]{0,31}"))
+            throw new IllegalArgumentException("请填写传送点 ID");
+        String path="modules/travel/config.yml";
+        var yaml=new Yaml(new SafeConstructor(new LoaderOptions()));
+        Map<String,Object> doc=yaml.load(original.files().getOrDefault(path,"config-version: 1"));
+        var warps=(Map<String,Map<String,Object>>)doc.computeIfAbsent("warps",key->new LinkedHashMap<>());
+        if (args[0].equals("setwarp") && args.length==2)
+            warps.computeIfAbsent(args[1],key->new LinkedHashMap<>()).put("position",List.of(at.x(),at.y(),at.z(),at.yaw()%360,at.pitch()));
+        else if (args[0].equals("delwarp") && args.length==3 && args[2].equals("confirm")) {
+            if (warps.remove(args[1])==null) throw new IllegalArgumentException("传送点不存在");
+        } else throw new IllegalArgumentException("/setwarp <id> 或 /delwarp <id> confirm");
+        return save(original,doc,path);
+    }
+    @SuppressWarnings("unchecked")
+    static ConfigFiles region(ConfigFiles original,String command,Pos first,Pos last) {
+        var args=command.strip().split(" +");
+        if (args.length<2 || !args[1].matches("[a-z][a-z0-9_-]{0,31}")) throw new IllegalArgumentException("无效区域 ID");
+        String path="modules/region/config.yml";
+        Map<String,Object> doc=new Yaml(new SafeConstructor(new LoaderOptions())).load(original.files().getOrDefault(path,"config-version: 1"));
+        var regions=(Map<String,Object>)doc.computeIfAbsent("regions",key->new LinkedHashMap<>());
+        if (args[0].equals("create") && args.length==2) {
+            if (first==null) throw new IllegalArgumentException("先执行 /fcl region pos1");
+            var min=List.of(Math.min(first.blockX(),last.blockX()),Math.min(first.blockY(),last.blockY()),Math.min(first.blockZ(),last.blockZ()));
+            var max=List.of(Math.max(first.blockX(),last.blockX())+.999,Math.max(first.blockY(),last.blockY())+.999,Math.max(first.blockZ(),last.blockZ())+.999);
+            if (regions.putIfAbsent(args[1],Map.of("min",min,"max",max))!=null) throw new IllegalArgumentException("区域已存在");
+        } else if (args[0].equals("delete") && args.length==3 && args[2].equals("confirm")) {
+            if (regions.remove(args[1])==null) throw new IllegalArgumentException("区域不存在");
+        } else throw new IllegalArgumentException("create <id> 或 delete <id> confirm");
+        return save(original,doc,path);
+    }
+
     // Use the already checked, immutable source. The complete candidate is compiled again before writing.
     @SuppressWarnings("unchecked")
     static ConfigFiles change(ConfigFiles original,String command,Pos at) {
@@ -76,13 +110,16 @@ final class NpcEditor {
             }
             default -> throw new IllegalArgumentException("支持 list/create/move/name/look/glow/poses/skin/equip/bind/delete");
         }
+        return save(original,doc,FILE);
+    }
+    private static ConfigFiles save(ConfigFiles original,Map<String,Object> doc,String path) {
         var out=new DumperOptions();
         out.setDefaultFlowStyle(DumperOptions.FlowStyle.BLOCK);
         out.setSplitLines(false);
         String source=new Yaml(out).dump(doc);
-        if (source.getBytes(StandardCharsets.UTF_8).length>131072) throw new IllegalArgumentException("NPC 配置过大");
+        if (source.getBytes(StandardCharsets.UTF_8).length>131072) throw new IllegalArgumentException("配置过大");
         var files=new HashMap<>(original.files());
-        files.put(FILE,source);
+        files.put(path,source);
         return new ConfigFiles(files);
     }
 }

@@ -14,12 +14,18 @@ public record HubPlan(World world,Protection protection,Map<String,Npc> npcs,Map
     public static final List<String> FILES=List.of("world","protection","npc","hologram","menu","hotbar","visibility");
     public record Point(double x,double y,double z,float yaw,float pitch) {}
     public record World(String source,Point spawn,List<Point> alternatives,int radius,int bottom,int top,int rescue,
-                        int warmup,int idle,int time) {
+                        int warmup,int idle,int time,int decorations) {
+        public World(String source,Point spawn,List<Point> alternatives,int radius,int bottom,int top,int rescue,
+                     int warmup,int idle,int time) {
+            this(source,spawn,alternatives,radius,bottom,top,rescue,warmup,idle,time,0);
+        }
         public boolean inside(double x,double y,double z) {
             return y>=bottom && y<=top && Math.abs(x-spawn.x())<=radius && Math.abs(z-spawn.z())<=radius;
         }
     }
-    public record Protection(String mode,boolean flight,boolean collision) {}
+    public record Protection(String mode,boolean flight,boolean collision,int health,int food,int level,boolean extinguish) {
+        public Protection(String mode,boolean flight,boolean collision) { this(mode,flight,collision,20,20,0,true); }
+    }
     public record Skin(String name,UUID uuid,String textures,String signature,String png,String cape,boolean slim) {}
     public record Npc(String type,Point pos,String name,Skin skin,double distance,long cooldown,Map<String,String> actions,NpcStyle style) {}
     public record Guard(Object source,Program.Rule rule) {
@@ -110,7 +116,7 @@ public record HubPlan(World world,Protection protection,Map<String,Npc> npcs,Map
         var alternatives=w.has("alternatives")?w.list("alternatives").stream().map(HubPlan::point).toList():List.<Point>of();
         var world=new World(source,spawn,alternatives,number(w,"radius",4,1000000),number(w,"min-y",-64,317),
                 number(w,"max-y",-62,319),number(w,"rescue-y",-64,317),number(w,"warmup",0,4),
-                number(w,"idle-seconds",5,600),number(w,"time",0,23999));
+                number(w,"idle-seconds",5,600),number(w,"time",0,23999),w.has("decoration-limit")?number(w,"decoration-limit",0,512):0);
         check(world,spawn);
         if (source.equals("generated") && spawn.y()!=Math.floor(spawn.y())) throw w.bad("生成平台出生高度应为整数");
         if (alternatives.size()>16) throw w.bad("备选出生点最多 16 个");
@@ -118,7 +124,9 @@ public record HubPlan(World world,Protection protection,Map<String,Npc> npcs,Map
         var protect=sections.get("protection");
         String mode=protect.string("game-mode");
         if (!Set.of("ADVENTURE","SURVIVAL","CREATIVE","SPECTATOR").contains(mode)) throw protect.bad("未知游戏模式");
-        var protection=new Protection(mode,protect.flag("allow-flight"),protect.flag("collision"));
+        var protection=new Protection(mode,protect.flag("allow-flight"),protect.flag("collision"),
+                TravelPlan.integer(protect,"health",20,1,20),TravelPlan.integer(protect,"food",20,0,20),
+                TravelPlan.integer(protect,"level",0,0,10000),!protect.has("extinguish") || protect.flag("extinguish"));
         var npcs=new HashMap<String,Npc>();
         entries(sections.get("npc"),"npcs","npc",128).forEach((id,raw) -> {
             var f=new Fields(raw,id);

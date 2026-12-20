@@ -14,3 +14,5 @@ warmup: 1
 idle-seconds: 15
 # 固定游戏时间，0～23999 刻。
 time: 6000
+# 0 关闭。配置 1～512 时从同一世界 entities/ 读取静态装饰。
+decoration-limit: 0

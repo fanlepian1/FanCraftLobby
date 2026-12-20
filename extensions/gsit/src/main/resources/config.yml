@@ -11,3 +11,7 @@ max-layers: 3
 cooldown-ms: 600
 # [x, y, z, 高度偏移, yaw]，按所点击的方块定位。
 chairs: []
+# 仅在需要按姿态授权、空手点座位时开启
+require-permission: false
+empty-hand: false
+request-seconds: 15

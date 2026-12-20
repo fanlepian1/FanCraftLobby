@@ -6,7 +6,7 @@ import java.util.*;
 import java.util.function.Function;
 
 /** 完整编译后的只读资源；所有引用在发布前解析。 */
-public record Program(Map<String,Group> groups,Map<String,Item> items,ZoneId zone,Set<String> menuTargets,Set<String> noticeTargets,Map<String,Object> conditions,Map<String,Value> derived) {
+public record Program(Map<String,Group> groups,Map<String,Item> items,ZoneId zone,Set<String> menuTargets,Set<String> noticeTargets,Set<String> warpTargets,Map<String,Object> conditions,Map<String,Value> derived) {
     void requireFormula(String id) {
         if (!derived.containsKey(id)) throw new IllegalArgumentException("未知派生变量 "+id);
     }
@@ -17,6 +17,7 @@ public record Program(Map<String,Group> groups,Map<String,Item> items,ZoneId zon
         items=Map.copyOf(items);
         menuTargets=Set.copyOf(menuTargets);
         noticeTargets=Set.copyOf(noticeTargets);
+        warpTargets=Set.copyOf(warpTargets);
     }
     @FunctionalInterface public interface Value { Object get(Engine.Run run); }
     public record Group(String permission,Rule guard,List<Step> steps) {

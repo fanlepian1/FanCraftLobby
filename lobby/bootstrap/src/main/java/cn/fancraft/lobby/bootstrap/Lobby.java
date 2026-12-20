@@ -116,7 +116,7 @@ final class Lobby implements AutoCloseable {
         ready=true;
         if (!safe && !local && System.getenv("FCL_CONTROL_URI")!=null)
             gameplay.network.start(() -> !ready || maintenance || !store.healthy());
-        CONTROL.info("READY FanCraftLobby 0.14.0 Dev id={} auth={} safe={} 127.0.0.1:{} protocol={} java={} startupMs={} {}",
+        CONTROL.info("READY FanCraftLobby 0.15.0 Dev id={} auth={} safe={} 127.0.0.1:{} protocol={} java={} startupMs={} {}",
                 boot.id(),local?"LOCAL-TEST":"VELOCITY",safe,boot.port(),MinecraftServer.PROTOCOL_VERSION,
                 Runtime.version(),(System.nanoTime()-start)/1_000_000,diagnostics());
     }
@@ -126,6 +126,12 @@ final class Lobby implements AutoCloseable {
         var listener=EventListener.of(type,action);
         handler.addListener(listener);
         owner.own("listener",() -> handler.removeListener(listener));
+    }
+
+    private net.minestom.server.coordinate.Pos rescue(Player player,double y) {
+        if (!safe && y>world.settings.rescue() && gameplay.nav.plan.boundary().equals("stop")
+                && !world.outside(player.getPosition())) return player.getPosition();
+        return world.spawn;
     }
 
     private void registerModules(HubPlan hub) {
@@ -149,12 +155,12 @@ final class Lobby implements AutoCloseable {
                 if (!p.isOnline()) { sessions.leave(p.getUuid(),p); return; }
                 event.setSpawningInstance(world.instance);
                 p.setGameMode(GameMode.valueOf(rules.mode()));
-                p.setRespawnPoint(world.arrival());
+                p.setRespawnPoint(safe || Set.of("random","legacy").contains(gameplay.nav.plan.arrival().mode())?world.arrival():world.spawn);
                 p.setCanPickupItem(false);
             });
             listen(ctx,PlayerMoveEvent.class,event -> {
                 if (world.outside(event.getNewPosition())) {
-                    event.setNewPosition(world.spawn);
+                    event.setNewPosition(rescue(event.getPlayer(),event.getNewPosition().y()));
                     rescues++;
                 }
             });
@@ -181,12 +187,17 @@ final class Lobby implements AutoCloseable {
                     e.setCancelled(true);
                     var p=e.getPlayer();
                     if (p.getInstance()==world.instance && p.getLastSentTeleportId()==p.getLastReceivedTeleportId()) {
-                        p.teleport(world.spawn);
+                        p.teleport(rescue(p,point.y()));
                         rescues++;
                     }
                     return;
                 }
-                if (packet instanceof ClientNameItemPacket || packet instanceof ClientEditBookPacket
+                if (!safe && packet instanceof ClientPlayerAbilitiesPacket ability) {
+                    synchronized (gameplay) {
+                        var user=gameplay.current(e.getPlayer());
+                        if (user==null || user.travel.interceptFlight((ability.flags()&2)!=0)) e.setCancelled(true);
+                    }
+                } else if (packet instanceof ClientNameItemPacket || packet instanceof ClientEditBookPacket
                         || packet instanceof ClientUpdateSignPacket
                         || packet instanceof net.minestom.server.network.packet.client.common.ClientCustomClickActionPacket custom
                         && custom.key().asString().startsWith("fcl:form/")) {
@@ -206,9 +217,13 @@ final class Lobby implements AutoCloseable {
             listen(ctx,PlayerSpawnEvent.class,e -> {
                 Player p=e.getPlayer();
                 p.setTeam(team);
-                p.setAllowFlying(rules.flight() || p.getGameMode()==GameMode.SPECTATOR);
-                p.setFood(20);
-                p.setFoodSaturation(20);
+                p.setAllowFlying(p.getGameMode()==GameMode.SPECTATOR || rules.flight() && !safe && gameplay.nav.plan.movement().flightPermission()==null);
+                p.setFood(rules.food());
+                p.setFoodSaturation(rules.food());
+                p.setHealth(rules.health());
+                p.setLevel(rules.level());
+                p.setExp(0);
+                if (rules.extinguish()) p.setFireTicks(0);
             });
             listen(ctx,PlayerDisconnectEvent.class,e -> e.getPlayer().setTeam(null));
         });
@@ -264,8 +279,33 @@ final class Lobby implements AutoCloseable {
             if (!safe) {
                 var args=net.minestom.server.command.builder.arguments.ArgumentType.StringArray("edit");
                 cmd.addSyntax((sender,context)->{
-                    if (sender instanceof Player player) editNpc(player,String.join(" ",context.get(args)));
+                    if (sender instanceof Player player) edit(player,"npc",String.join(" ",context.get(args)));
                 },net.minestom.server.command.builder.arguments.ArgumentType.Literal("npc"),args);
+            }
+            if (!safe) {
+                for (String name:List.of("region","world")) {
+                    var arg=net.minestom.server.command.builder.arguments.ArgumentType.StringArray("operation");
+                    cmd.addSyntax((sender,context)->{
+                        synchronized (gameplay) {
+                            if (!(sender instanceof Player player) || gameplay.current(player)==null) return;
+                            String op=String.join(" ",context.get(arg));
+                            var state=gameplay.current(player).travel;
+                            if (name.equals("region") && (op.equals("pos1") || op.startsWith("create ") || op.startsWith("delete "))) {
+                                if (!editor(player,"region")) { player.sendMessage("没有权限。");return; }
+                                if (op.equals("pos1")) {
+                                    state.selection=player.getPosition();
+                                    player.sendMessage("已记录第一点，前往对角后使用 /fcl region create <id>。");
+                                } else edit(player,"region",op);
+                            } else if (gameplay.permitted(player,"fcl."+name+".inspect")) state.command(name,op);
+                            else player.sendMessage("没有权限。");
+                        }
+                    },net.minestom.server.command.builder.arguments.ArgumentType.Literal(name),arg);
+                }
+                for (String name:List.of("setwarp","delwarp")) {
+                    var handle=gameplay.community.register(name,List.of(),"fcl.warp.edit",false,
+                            (p,arg)->edit(p,"travel",name+" "+arg));
+                    ctx.own("command",()->MinecraftServer.getCommandManager().unregister(handle));
+                }
             }
             var commands=MinecraftServer.getCommandManager();
             commands.register(cmd);
@@ -344,7 +384,11 @@ final class Lobby implements AutoCloseable {
             });
             listen(ctx,PlayerMoveEvent.class,e -> {
                 if (e.getNewPosition().distanceSquared(e.getPlayer().getPosition())>.0001)
-                    synchronized (gameplay) { gameplay.community.move(e.getPlayer()); }
+                    synchronized (gameplay) {
+                        var user=gameplay.current(e.getPlayer());
+                        if (user!=null && !user.travel.move(e.getNewPosition())) { e.setCancelled(true);return; }
+                        gameplay.community.move(e.getPlayer());
+                    }
             });
             listen(ctx,PlayerInputEvent.class,e -> {
                 if (!e.hasPressedShiftKey()) return;
@@ -353,6 +397,8 @@ final class Lobby implements AutoCloseable {
             listen(ctx,EntityTeleportEvent.class,e -> {
                 if (e.getEntity() instanceof Player p) synchronized (gameplay) {
                     gameplay.community.move(p);
+                    var user=gameplay.current(p);
+                    if (user!=null) user.travel.cancel();
                     gameplay.extensions.each(ext -> ext.reset(p));
                 }
             });
@@ -381,7 +427,7 @@ final class Lobby implements AutoCloseable {
                 synchronized (gameplay) {
                     var p=e.getPlayer();
                     if (!gameplay.use(p,e.getHand()) && e.getHand()==PlayerHand.MAIN && gameplay.current(p)!=null
-                            && p.getOpenInventory()==null && p.getPosition().distance(e.getBlockPosition())<5)
+                            && gameplay.current(p).travel.flag("blocks") && p.getOpenInventory()==null && p.getPosition().distance(e.getBlockPosition())<5)
                         gameplay.extensions.each(ext -> ext.block(p,e.getBlockPosition()));
                 }
                 e.setCancelled(true);
@@ -398,7 +444,8 @@ final class Lobby implements AutoCloseable {
                 if (e.getTarget() instanceof Player other) {
                     synchronized (gameplay) {
                         if (e.getHand()==PlayerHand.MAIN && p.getOpenInventory()==null &&
-                                gameplay.current(p)!=null && gameplay.current(other)!=null)
+                                gameplay.current(p)!=null && gameplay.current(other)!=null &&
+                                gameplay.current(p).travel.flag("players") && gameplay.current(other).travel.flag("players"))
                             gameplay.extensions.each(ext -> ext.target(p,other));
                     }
                 } else gameplay.npc(p,e.getTarget(),true,e.getHand());
@@ -417,7 +464,7 @@ final class Lobby implements AutoCloseable {
         return "ready="+(ready && !maintenance && store.healthy())+" maintenance="+maintenance+
                 " online="+sessions.online()+" reserved="+sessions.reserved()+" queue="+store.queued()+
                 " generation="+generation+" rejected="+rejected+" dbHealthy="+store.healthy()+" "+(safe?"engine=off":gameplay.diagnostics())+" "+ProcessMetrics.snapshot()+
-                " rescues="+rescues+" unloaded="+world.unloaded()+
+                world.decorations.summary()+" rescues="+rescues+" unloaded="+world.unloaded()+
                 " tickMs="+(Double.isFinite(tickMillis)?tickMillis:"n/a")+" listeners="+bus.size()+
                 " entities="+MinecraftServer.getInstanceManager().getInstances().stream()
                     .mapToInt(i -> i.getEntities().size()).sum()+
@@ -428,7 +475,7 @@ final class Lobby implements AutoCloseable {
     private Path exportDiagnostics() throws IOException {
         Path reports=Files.createDirectories(root.resolve("logs/reports"));
         Path file=Files.createTempFile(reports,"diagnostics-",".txt");
-        var report=new StringBuilder("FanCraftLobby 0.14.0 Dev / API 0.7.0 / schema 1\n");
+        var report=new StringBuilder("FanCraftLobby 0.15.0 Dev / API 0.7.0 / schema 1\n");
         report.append("server=").append(boot.id()).append(" local=").append(local)
                 .append(" safe=").append(safe).append(" java=").append(Runtime.version())
                 .append(" protocol=").append(MinecraftServer.PROTOCOL_VERSION)
@@ -439,39 +486,53 @@ final class Lobby implements AutoCloseable {
         return root.relativize(file);
     }
 
-    private boolean editor(Player p) {
-        synchronized (gameplay) {return gameplay.current(p)!=null && gameplay.permitted(p,"fcl.npc.edit");}
+    private boolean editor(Player p,String scope) {
+        synchronized (gameplay) {return gameplay.current(p)!=null && gameplay.permitted(p,scope.equals("travel")?"fcl.warp.edit":"fcl."+scope+".edit");}
     }
-    private void editNpc(Player p,String command) {
-        if (!editor(p)) { p.sendMessage("没有权限。");return; }
+    private void edit(Player p,String scope,String command) {
+        if (!editor(p,scope)) { p.sendMessage("没有权限。");return; }
+        net.minestom.server.coordinate.Pos first;
+        synchronized (gameplay) {
+            var current=gameplay.current(p);
+            if (current==null) return;
+            if (scope.equals("travel") && command.startsWith("setwarp ") && !current.travel.canLand(p.getPosition())) {
+                p.sendMessage("请站在安全地面上，并避开传送门。");
+                return;
+            }
+            first=current.travel.selection;
+        }
         if (!editing.compareAndSet(false,true)) { p.sendMessage("正在编辑，请稍后重试。");return; }
         var at=p.getPosition();
         Thread.startVirtualThread(()->{
             try {
                 synchronized (this) {
-                    if (closed || !editor(p)) return;
-                    if (command.equals("list")) {
+                    if (closed || !editor(p,scope)) return;
+                    if (scope.equals("npc") && command.equals("list")) {
                         p.sendMessage(String.join(", ",new java.util.TreeSet<>(active.validate().content().hub().npcs().keySet())));
                         return;
                     }
                     var disk=ConfigFiles.capture(root);
                     if (!active.equals(disk)) throw new IllegalArgumentException("磁盘配置尚未发布，请先检查并重载");
-                    var next=NpcEditor.change(disk,command,at);
+                    var next=switch(scope) {
+                        case "travel" -> NpcEditor.warp(disk,command,at);
+                        case "region" -> NpcEditor.region(disk,command,first,at);
+                        default -> NpcEditor.change(disk,command,at);
+                    };
                     var parsed=next.validate();
-                    if (!editor(p)) return;
+                    if (!editor(p,scope)) return;
                     String id=disk.install(root,next);
                     if (id.equals("unchanged")) {p.sendMessage("配置未变化");return;}
-                    try { publish(next,parsed,"npc",p); }
+                    try { publish(next,parsed,scope,p); }
                     catch (RuntimeException error) {
                         if (ConfigFiles.capture(root).equals(next)) next.install(root,disk);
-                        CONTROL.warn("NPC edit rollback previous={}",id);
+                        CONTROL.warn("配置 edit rollback previous={}",id);
                         throw error;
                     }
-                    CONTROL.info("NPC EDIT actor={} op={} previous={} generation={}",p.getUuid(),command.split(" ")[0],id,generation);
-                    p.sendMessage("NPC 已更新，备份 "+id);
+                    CONTROL.info((scope.equals("travel")?"WARP":scope.toUpperCase(java.util.Locale.ROOT))+" EDIT actor={} op={} previous={} generation={}",p.getUuid(),command.split(" ")[0],id,generation);
+                    p.sendMessage((scope.equals("npc")?"NPC":scope)+" 已更新，备份 "+id);
                 }
             } catch (RuntimeException | IOException ex) {
-                CONTROL.warn("NPC EDIT REJECTED actor={} error={}",p.getUuid(),publicError(ex));
+                CONTROL.warn((scope.equals("travel")?"WARP":scope.toUpperCase(java.util.Locale.ROOT))+" EDIT REJECTED actor={} error={}",p.getUuid(),publicError(ex));
                 if (p.isOnline()) p.sendMessage("编辑失败 "+publicError(ex));
             } finally {editing.set(false);}
         });
@@ -563,7 +624,7 @@ final class Lobby implements AutoCloseable {
         MinecraftServer.getSchedulerManager().scheduleNextTick(()->{
             try {
                 synchronized (gameplay) {
-                    if (editor!=null && !editor(editor)) throw new IllegalStateException("会话或权限已失效");
+                    if (editor!=null && !editor(editor,scope)) throw new IllegalStateException("会话或权限已失效");
                     gameplay.replace(parsed.settings(),parsed.content(),changed,scope.equals("all"));
                     apply(parsed.settings());
                 }

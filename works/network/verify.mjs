@@ -13,7 +13,8 @@ const fixtureArg=process.argv.find(arg=>arg.startsWith('--fixture='));
 const fixture=fixtureArg?resolve(fixtureArg.slice(10),'region'):null;
 process.chdir('cache/network');
 const read=p=>readFileSync(p,'utf8'), write=writeFileSync;
-const v14=process.argv.includes('--v14');
+const v15=process.argv.includes('--v15');
+const v14=v15||process.argv.includes('--v14');
 const v13=v14||process.argv.includes('--v13');
 const v12=v13||process.argv.includes('--v12');
 const v11=v12||process.argv.includes('--v11');
@@ -23,7 +24,7 @@ const v09=v10||process.argv.includes('--v09');
 const v08=v09||process.argv.includes('--v08');
 const v07=v08||process.argv.includes('--v07');
 const v06=v07||process.argv.includes('--v06');
-const release=v14?'0.14.0':v13?'0.13.0':v12?'0.12.0':v11?'0.11.0':v101?'0.10.1':v10?'0.10.0':v09?'0.9.0':v08?'0.8.0':v07?'0.7.0':'0.6.0';
+const release=v15?'0.15.0':v14?'0.14.0':v13?'0.13.0':v12?'0.12.0':v11?'0.11.0':v101?'0.10.1':v10?'0.10.0':v09?'0.9.0':v08?'0.8.0':v07?'0.7.0':'0.6.0';
 const jar=name=>dist+'/FanCraft'+name+(v06?'-'+release+'.jar':'-0.5.0.jar');
 const random=()=>randomBytes(32).toString('hex');
 const secret=random(), nodes=['lobby','waiting','survival','fabric'], ports={}, tokens={};
@@ -89,6 +90,13 @@ groups:
 `);
 }
 if(v14){
+  if (v15) write('lobby/modules/region/config.yml',`config-version: 1
+regions:
+  transport:
+    min: [18,64,8]
+    max: [19,67,9]
+    portal: {type: group, target: survival, countdown: 500ms}
+`);
   const servers='proxy/plugins/fancraft/servers.yml';
   write(servers,read(servers).replace('chat-servers: []','chat-servers: [lobby, survival, fabric]'));
   const chat='lobby/modules/chat/config.yml';
@@ -282,9 +290,10 @@ try {
   await paper.stop();
   await proxy.wait(/FclProbe0 -> lobby.*connected/,15000,before);
   await sleep(2000);
-  await click('fabric');
+  if (v15) client.say('act 0 far');
+  else await click('fabric');
   await proxy.wait(/TRANSFER .* fabric SUCCESS/,15000);
-  console.log('PASS return and fabric');
+  console.log(v15?'PASS return and group portal to Fabric with Paper offline':'PASS return and fabric');
   await sleep(2500);
   assert.equal(lastServer(),'fabric');
   await main.stop();

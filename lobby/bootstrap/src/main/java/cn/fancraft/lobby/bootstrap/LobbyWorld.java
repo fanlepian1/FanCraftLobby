@@ -17,6 +17,7 @@ final class LobbyWorld {
     final HubPlan.World settings;
     final Pos spawn;
     final Path snapshot;
+    final Decorations decorations;
     private final List<Pos> choices=new ArrayList<>();
     private final Set<Chunk> permanent=new HashSet<>();
     private final Map<Chunk,Integer> scenePins=new HashMap<>();
@@ -36,6 +37,7 @@ final class LobbyWorld {
         spawn=pos(settings.spawn());
         boolean generated=settings.source().equals("generated");
         snapshot=generated?null:MapSnapshot.prepare(root,settings.source());
+        decorations=new Decorations(root,settings);
         ChunkLoader loader=generated?ChunkLoader.noop():new AnvilLoader(snapshot) {
             @Override public void loadInstance(Instance instance) { /* 不读写 level.dat */ }
             @Override public void saveInstance(Instance instance) { throw new UnsupportedOperationException("只读地图"); }
@@ -78,6 +80,7 @@ final class LobbyWorld {
         int radius=settings.warmup();
         for (int x=-radius;x<=radius;x++) for (int z=-radius;z<=radius;z++)
             permanent.add(instance.loadChunk(spawn.chunkX()+x,spawn.chunkZ()+z).join());
+        decorations.sync(instance);
         if (!safe(spawn)) throw new IllegalStateException("固定出生点不安全 "+spawn);
         for (var point:settings.alternatives()) {
             Pos at=pos(point);
@@ -91,7 +94,7 @@ final class LobbyWorld {
     boolean safe(Pos at) {
         if (outside(at) || !instance.isChunkLoaded(at)) return false;
         Block below=instance.getBlock(at.sub(0,1,0));
-        return below.isSolid() && below!=Block.MAGMA_BLOCK && below!=Block.CACTUS
+        return below.isSolid() && !Set.of("magma_block","cactus","campfire","soul_campfire","powder_snow","pointed_dripstone").contains(below.key().value())
                 && instance.getBlock(at).isAir() && instance.getBlock(at.add(0,1,0)).isAir();
     }
     boolean outside(Pos p) {
@@ -99,6 +102,7 @@ final class LobbyWorld {
     }
     synchronized void reap() {
         long now=System.nanoTime();
+        decorations.sync(instance);
         for (var chunk:List.copyOf(instance.getChunks())) {
             if (permanent.contains(chunk) || scenePins.containsKey(chunk)) { idle.remove(chunk); continue; }
             if (!chunk.getViewers().isEmpty() || instance.getPlayers().stream().anyMatch(p ->
@@ -107,10 +111,12 @@ final class LobbyWorld {
                 idle.remove(chunk);
             } else if (now-idle.computeIfAbsent(chunk,k -> now)>=settings.idle()*1_000_000_000L) {
                 idle.remove(chunk);
+                decorations.unload(chunk);
                 instance.unloadChunk(chunk);
                 unloaded++;
             }
         }
     }
+    int permanent() { return permanent.size(); }
     long unloaded() { return unloaded; }
 }

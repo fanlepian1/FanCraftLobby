@@ -16,6 +16,7 @@ import static cn.fancraft.lobby.engine.DisplayPlan.*;
 final class Displays {
     private final LobbyWorld world;
     private FeaturePlan plan;
+    private String weather;
     private long start;
     private long now,nextNames,boardChanges,tabRows,headers;
     String diagnostics() { return " boardChanges="+boardChanges+" tabRows="+tabRows+" tabHeaders="+headers; }
@@ -30,16 +31,23 @@ final class Displays {
         if (!clockChanged) return;
         start=System.nanoTime();
         var clock=plan.clock();
-        world.instance.setWeather(switch (clock.weather()) {
+        weather(clock.weatherAt(Instant.now()));
+        world.instance.setTimeRate(clock.mode().equals("vanilla")?1:0);
+        world.instance.setTime(clock.ticks(Instant.now(),0,world.settings.time()));
+    }
+    private void weather(String next) {
+        if (next.equals(weather)) return;
+        weather=next;
+        world.instance.setWeather(switch (next) {
             case "rain" -> Weather.RAIN;
             case "thunder" -> Weather.THUNDER;
             default -> Weather.CLEAR;
         },1);
-        world.instance.setTimeRate(clock.mode().equals("vanilla")?1:0);
-        world.instance.setTime(clock.ticks(Instant.now(),0,world.settings.time()));
     }
+    String weather() { return weather; }
     void tick() {
         var clock=plan.clock();
+        if (!clock.schedule().isEmpty()) weather(clock.weatherAt(Instant.now()));
         if (clock.mode().equals("real") || clock.mode().equals("cycle")) {
             long t=clock.ticks(Instant.now(),(System.nanoTime()-start)/1_000_000,world.settings.time());
             if (world.instance.getTime()!=t) world.instance.setTime(t);
