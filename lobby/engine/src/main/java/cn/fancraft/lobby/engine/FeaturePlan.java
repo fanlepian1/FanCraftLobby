@@ -7,7 +7,7 @@ import java.util.*;
 import static cn.fancraft.lobby.engine.HubPlan.section;
 
 /** All templates and command targets are validated before publishing a new snapshot. */
-public record FeaturePlan(Clock clock,Board board,Tab tab,Chat chat,Map<String,Route> commands) {
+public record FeaturePlan(Clock clock,DisplayPlan.Board board,DisplayPlan.Tab tab,Chat chat,Map<String,Route> commands) {
     public static final List<String> FILES=List.of("time","scoreboard","tablist","chat","command");
     public record Clock(String mode,ZoneId zone,int offset,int period,String weather) {
         public long ticks(Instant now,long elapsedMillis,int base) {
@@ -19,9 +19,6 @@ public record FeaturePlan(Clock clock,Board board,Tab tab,Chat chat,Map<String,R
             return Math.floorMod(value+offset,24000);
         }
     }
-    public record Board(boolean enabled,int interval,List<Template> titles,List<Template> lines,boolean numbers) {}
-    public record Tab(boolean enabled,int interval,List<Template> headers,List<Template> footers,
-                      Template name,boolean self,boolean visibility) {}
     public record Chat(String mode,String permission,int length,int delay,int repeat,Template format,Template hover,
                        String click,Program.Rule condition,Template join,Template quit) {}
     public record Route(String name,List<String> aliases,String permission,String action,String argument,
@@ -35,14 +32,6 @@ public record FeaturePlan(Clock clock,Board board,Tab tab,Chat chat,Map<String,R
         if (!List.of(values).contains(s)) throw f.bad("无效 "+key);
         return s;
     }
-    private static List<Template> templates(Fields f,String key,int limit) {
-        var list=f.list(key);
-        if (list.size()>limit) throw f.bad(key+" 行数超限");
-        return list.stream().map(s -> {
-            if (!(s instanceof String line)) throw f.bad("需要文本");
-            return new Template(line);
-        }).toList();
-    }
     public static FeaturePlan read(Map<String,String> root,Program program) throws IOException {
         return ScopedValue.where(Template.FORMULAS,program::requireFormula).call(()->compile(root,program));
     }
@@ -53,14 +42,9 @@ public record FeaturePlan(Clock clock,Board board,Tab tab,Chat chat,Map<String,R
                 integer(time,"offset-ticks",-24000,24000),integer(time,"cycle-seconds",10,86400),
                 choice(time,"weather","clear","rain","thunder"));
         time.done();
-        Fields b=section(root,"scoreboard");
-        Board board=new Board(b.flag("enabled"),integer(b,"interval-seconds",1,300),templates(b,"titles",32),
-                templates(b,"lines",15),b.flag("show-numbers"));
-        b.done();
-        Fields t=section(root,"tablist");
-        Tab tab=new Tab(t.flag("enabled"),integer(t,"interval-seconds",1,300),templates(t,"headers",32),
-                templates(t,"footers",32),new Template(t.string("name")),t.flag("show-self"),t.flag("follow-visibility"));
-        t.done();
+        var displays=new DisplayPlan(program);
+        var board=displays.board(section(root,"scoreboard"));
+        var tab=displays.tab(section(root,"tablist"));
         Fields c=section(root,"chat");
         var format=c.string("format");
         if (!format.contains("%chat_message%")) throw c.bad("格式必须包含 %chat_message%");

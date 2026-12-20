@@ -81,6 +81,16 @@ final class Extensions implements AutoCloseable {
         });
         return result[0];
     }
+    List<FCLExtension.RankingEntry> ranking(String provider,Player viewer,String source) {
+        var module=modules.get(provider);
+        var rows=new ArrayList<FCLExtension.RankingEntry>();
+        if (module!=null) module.call("ranking",()->{
+            var data=module.extension.ranking(viewer,source);
+            if (data.size()>50) throw new IllegalArgumentException("排行榜上限 50 条");
+            rows.addAll(List.copyOf(data));
+        });
+        return rows;
+    }
     int itemFrame(String provider,Player player,String item,int size) {
         var module=modules.get(provider);
         int[] result={0};
@@ -281,6 +291,12 @@ final class Extensions implements AutoCloseable {
         @Override public void preference(Player p,String key,boolean value) {
             var user=host.current(p);
             if (!closed && user!=null) user.preference(preferenceKey(key),value);
+        }
+        @Override public void refreshDisplays(Player p) {
+            synchronized (host) {
+                var user=host.current(p);
+                if (!closed && user!=null) user.view.invalidate();
+            }
         }
         @Override public boolean openMenu(Player player,String menu) {
             synchronized (host) {

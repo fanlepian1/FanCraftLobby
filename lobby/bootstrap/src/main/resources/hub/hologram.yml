@@ -1,5 +1,5 @@
 config-version: 1
-# 公共全息文字每秒按变化刷新。仅允许公共数据。位置是第一行中心。
+# 位置是第一行中心。默认每秒刷新公共数据，个人变量与排行榜需开启 personal。详见 docs/31-展示系统.md。
 holograms:
   fcl:hologram/welcome:
     position: [8.5, 68.4, 11.5]

@@ -27,14 +27,14 @@ public final class Load {
     private static final AtomicInteger ready = new AtomicInteger(), failures = new AtomicInteger();
     private static final LongAdder rx = new LongAdder(), tx = new LongAdder(), chunks = new LongAdder();
     private static volatile boolean spread,acceptance;
-    private static volatile boolean hub,manual,network,features;
+    private static volatile boolean hub,manual,network,display,features;
     private final Set<Integer> visible=java.util.concurrent.ConcurrentHashMap.newKeySet();
     private final int index;
     private final Socket socket;
     private final NetworkBuffer output = NetworkBuffer.resizableBuffer(1024);
     private final byte[] outgoing = new byte[2048];
     private volatile ConnectionState state = ConnectionState.HANDSHAKE;
-    private volatile int threshold, guide = -1, window, revision;
+    private volatile int threshold, hologram = -1, guide = -1, window, revision;
     private volatile boolean playing, closed;
     private volatile Pos spawn;
     private final Map<Integer,Pos> guides=new HashMap<>();
@@ -97,6 +97,13 @@ public final class Load {
                 var type=PacketVanilla.SERVER_PACKET_PARSER.stateRegistry(state).packetInfo(varInt(data)).packetClass();
                 if(network && index==0 && state==ConnectionState.CONFIGURATION && !type.getSimpleName().equals("RegistryDataPacket"))
                     System.out.println("CONFIG "+type.getSimpleName());
+                if(display && state==ConnectionState.PLAY) {
+                    data.mark(Integer.MAX_VALUE);
+                    var text=new String(data.readAllBytes(),java.nio.charset.StandardCharsets.ISO_8859_1);
+                    data.reset();
+                    var match=java.util.regex.Pattern.compile("(VIEW_[A-Z]+_).{0,96}?(FclProbe[0-9]+|member|test)",java.util.regex.Pattern.DOTALL).matcher(text);
+                    while(match.find()) System.out.println("DISPLAY "+index+" "+type.getSimpleName()+" "+match.group(1)+match.group(2));
+                }
                 if(features && index==0 && (type==EntityAnimationPacket.class || type==EntityEquipmentPacket.class ||
                         type==TeamsPacket.class || type==EntityHeadLookPacket.class || type==EntityRotationPacket.class ||
                         type==ParticlePacket.class || type==ScoreboardObjectivePacket.class ||
@@ -164,6 +171,7 @@ public final class Load {
             data.skipNBytes(16);
             int entityType=varInt(data);
             if(hub && index==0 && entityType==EntityType.PLAYER.id()) visible.add(id);
+            if(display && entityType==EntityType.INTERACTION.id()) hologram=id;
             if(entityType==EntityType.MANNEQUIN.id()) {
                 Pos at=new Pos(data.readDouble(),data.readDouble(),data.readDouble());
                 guides.put(id,at);
@@ -282,7 +290,7 @@ public final class Load {
             case "toggle" -> click(13,revision,ClientClickWindowPacket.ClickType.PICKUP);
             case "outside" -> send(new ClientPlayerPositionAndRotationPacket(spawn.add(60,0,0),true,false));
             case "void" -> send(new ClientPlayerPositionAndRotationPacket(spawn.add(0,-40,0),false,false));
-            case "guide" -> send(new ClientInteractEntityPacket(guide,
+            case "guide","hologram" -> send(new ClientInteractEntityPacket(line.equals("guide")?guide:hologram,
                     new ClientInteractEntityPacket.InteractAt(0,1,0,PlayerHand.MAIN),false));
             default -> throw new IllegalArgumentException(line);
         }
@@ -296,7 +304,8 @@ public final class Load {
     public static void main(String[] args) throws Exception {
         MinecraftServer.init();
         int port=Integer.parseInt(args[0]);
-        features=args.length>1 && args[1].equals("--features");
+        display=args.length>1 && args[1].equals("--display");
+        features=display || args.length>1 && args[1].equals("--features");
         network=features || args.length>1 && args[1].equals("--network");
         manual=network;
         acceptance=args.length>1 && args[1].equals("--acceptance");

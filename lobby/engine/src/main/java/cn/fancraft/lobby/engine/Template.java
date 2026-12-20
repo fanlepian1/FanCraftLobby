@@ -12,12 +12,15 @@ import java.util.regex.Pattern;
 public final class Template {
     private static final Pattern TOKEN=Pattern.compile("%([a-zA-Z][a-zA-Z0-9_.:-]{0,79})%");
     private static final Set<String> BUILTINS=Set.of("player_name","player_uuid","player_ping","player_version",
-            "player_visits","player_playtime","server_online","server_max","server_tps","memory_used","menu_page","menu_pages","menu_search",
+            "player_visits","player_playtime","server_online","server_max","server_tps","memory_used","menu_page","menu_pages","menu_search","rank_position","rank_name","rank_value","hologram_page","hologram_pages",
             "welcome","interactions","action_group","action_source","repeat_index","sneaking","on_ground","health","menu_open","player_mode","hand","world","x","y","z","player_city","network_online","visibility");
+    // MiniMessage gradients can produce distinct component objects on successive parses.
+    private final String source;
     private final Component base;
     private final Set<String> dependencies;
 
     public Template(String source) {
+        this.source=source;
         if (source.length()>2048) throw new IllegalArgumentException("文本过长");
         String mode="mini";
         for (String prefix:List.of("legacy:","plain:","mini:")) if (source.startsWith(prefix)) {
@@ -63,9 +66,9 @@ public final class Template {
     }
     public Set<String> dependencies() { return dependencies; }
     @Override public boolean equals(Object other) {
-        return other instanceof Template t && base.equals(t.base) && dependencies.equals(t.dependencies);
+        return other instanceof Template t && source.equals(t.source);
     }
-    @Override public int hashCode() { return Objects.hash(base,dependencies); }
+    @Override public int hashCode() { return source.hashCode(); }
 
     public Component render(Function<String,Object> values) { return render(values,null); }
     public Component render(Function<String,Object> values,Component playerName) {

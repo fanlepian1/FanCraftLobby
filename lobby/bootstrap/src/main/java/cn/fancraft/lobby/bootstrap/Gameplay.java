@@ -95,7 +95,8 @@ final class Gameplay implements AutoCloseable {
     final Extensions extensions;
     final Displays displays;
     final Pressure pressure=new Pressure();
-    private int labelSeconds;
+    private int labelPulse,displayPulse;
+    private long displayTime,labelTime;
     private HubPlan hub;
     private Program program;
     private boolean closed;
@@ -135,21 +136,36 @@ final class Gameplay implements AutoCloseable {
             scene.pulse(this);
             for (var user:users.values()) user.panel.pulse();
         } }
-    synchronized void labels() { if (!closed && labelSeconds++%(1<<pressure.level())==0) scene.tick(); }
+    synchronized void labels() {
+        if (!closed && labelPulse++%(1<<pressure.level())==0) scene.tick(this,labelTime+=100);
+    }
+    synchronized void displayPulse() {
+        if (!closed && displayPulse++%(1<<pressure.level())==0) displays.pulse(views(),displayTime+=100);
+    }
+    List<cn.fancraft.lobby.api.FCLExtension.RankingEntry> ranking(User observer,DisplayPlan.Rank rank) {
+        if (rank.provider()!=null) return extensions.ranking(rank.provider(),observer.player,rank.source());
+        String key="player_"+rank.source();
+        record Score(String name,long value) {}
+        Comparator<Score> sort=Comparator.comparingLong(Score::value);
+        if (!key.equals("player_ping")) sort=sort.reversed();
+        return users.values().stream().filter(u->u.active() && observer.visible(u.player))
+                .map(u->new Score(u.player.getUsername(),((Number)u.read(key)).longValue()))
+                .sorted(sort.thenComparing(Score::name)).limit(50)
+                .map(s->new cn.fancraft.lobby.api.FCLExtension.RankingEntry(s.name(),Long.toString(s.value()))).toList();
+    }
     synchronized void replace(Settings settings,Content next,Set<String> changed,boolean refreshExtensions) {
         if (closed) throw new IllegalStateException("大厅已关闭");
         if (hub.restartRequired(next.hub())) throw new IllegalArgumentException("保护、显隐默认值或地图变更需要重启");
         boolean engine=changed.contains("shared") || changed.contains("permissions");
         boolean menu=engine || changed.contains("menu") || changed.contains("hotbar");
         boolean commands=engine || changed.contains("command");
-        boolean entities=changed.contains("npc") || changed.contains("hologram");
+        boolean entities=changed.contains("shared") || changed.contains("npc") || changed.contains("hologram");
         Runnable updateCommands=()->community.update(next.features(),changed);
-        if (entities) scene.replace(next.hub(),this::shared,updateCommands);
+        if (entities) scene.replace(next.hub(),updateCommands);
         else updateCommands.run();
-        if (changed.contains("scoreboard") || changed.contains("tablist") || changed.contains("time")) {
+        if (engine || changed.contains("scoreboard") || changed.contains("tablist") || changed.contains("time")) {
             var views=views();
-            if (changed.contains("tablist")) views.forEach(v->v.clear(views));
-            else if (changed.contains("scoreboard")) views.forEach(Displays.View::clearBoard);
+            views.forEach(Displays.View::invalidate);
             displays.replace(next.features());
         }
         config=settings;
@@ -249,6 +265,14 @@ final class Gameplay implements AutoCloseable {
     }
     synchronized void npc(Player player,Entity target,boolean right,PlayerHand hand) {
         var user=current(player);
+        var label=scene.hologram(target);
+        if (label!=null) {
+            if (user==null || player.getOpenInventory()!=null || hand==PlayerHand.OFF) return;
+            var action=label.select(user,right,labelTime);
+            if (action!=null && user.router.route(new Input(player.getAliveTicks(),"holo:"+action,false))==Result.HANDLED)
+                label.activate(user,action,labelTime);
+            return;
+        }
         var actor=scene.target(player,target);
         if (user==null || actor==null || !actor.allowed(player,user) || player.getOpenInventory()!=null || hand==PlayerHand.OFF) return;
         var def=actor.def;
@@ -288,7 +312,7 @@ final class Gameplay implements AutoCloseable {
     synchronized void tick() {
         boolean refresh=network.tick();
         extensions.tick();
-        displays.tick(views(),1<<pressure.level());
+        displays.tick();
         for (User user:users.values()) if (user.active()) {
             user.panel.tick();
             if (refresh) user.panel.refresh();
@@ -307,7 +331,7 @@ final class Gameplay implements AutoCloseable {
         };
     }
     synchronized String diagnostics() {
-        return network.diagnostics()+pressure.diagnostics()+scene.diagnostics()+" routes="+community.routeCount()+extensions.diagnostics()+community.diagnostics()+
+        return network.diagnostics()+pressure.diagnostics()+displays.diagnostics()+scene.diagnostics()+" routes="+community.routeCount()+extensions.diagnostics()+community.diagnostics()+
             " boards="+users.values().stream().filter(u->u.view.enabled).count()+
             " engineUsers="+users.size()+" pending="+users.values().stream().mapToInt(u -> u.engine.pending()).sum()+
             " actionsOk="+succeeded+" denied="+denied+" failed="+failed+" cancelled="+cancelled+
@@ -328,13 +352,15 @@ final class Gameplay implements AutoCloseable {
     private record Alarm(long tick,long nanos,Runnable callback) {}
     final class User implements Engine.Actor {
         final Displays.View view;
-        private final Player player;
+        final Player player;
         private final PlayerStore.Profile profile;
         private final long connected=System.nanoTime();
-        private final Engine engine;
+        final Engine engine;
         private final Variables.Frame values;
         private final PlayerPanel panel;
         private final Set<String> firstSeen=new HashSet<>();
+        boolean passes(HubPlan.Guard guard) { return guard==null || matches(guard.rule()); }
+        List<cn.fancraft.lobby.api.FCLExtension.RankingEntry> ranks(DisplayPlan.Rank rank) { return ranking(this,rank); }
         boolean firstNpc(String key,boolean persistent) {
             if (!firstSeen.add(key)) return false;
             if (persistent) {
@@ -386,10 +412,10 @@ final class Gameplay implements AutoCloseable {
             visibility=saved instanceof String mode && Set.of("all","hidden","admins").contains(mode)?mode:hub.visibility();
             refreshVisibility();
             panel=new PlayerPanel(player,engine,hub,this,extensions);
-            view=displays.new View(player,engine::render,this::visible,!Boolean.FALSE.equals(preference("sidebar")));
+            view=displays.new View(this,!Boolean.FALSE.equals(preference("sidebar")));
             router.register(Priority.SECURITY,input -> {
                 if (!active()) return Result.DENY;
-                if (input.target().startsWith("gui:") || input.target().startsWith("npc:")) return Result.PASS;
+                if (input.target().startsWith("gui:") || input.target().startsWith("npc:") || input.target().startsWith("holo:")) return Result.PASS;
                 return player.getOpenInventory()==null && input.target().startsWith("item:")?Result.PASS:Result.DENY;
             });
             router.register(Priority.GUI,input -> {
@@ -400,6 +426,7 @@ final class Gameplay implements AutoCloseable {
                 return Result.HANDLED;
             });
             router.register(Priority.NPC,input -> {
+                if (input.target().startsWith("holo:")) return Result.HANDLED;
                 if (!input.target().startsWith("npc:")) return Result.PASS;
                 start(input.target().substring(4),false,"npc",null);
                 return Result.HANDLED;
@@ -446,6 +473,7 @@ final class Gameplay implements AutoCloseable {
                     visibility.equals("admins") && !local && config.permissions().admins().contains(target.getUuid());
         }
         void refreshVisibility() {
+            if (view!=null) view.invalidate();
             player.updateViewerRule(other -> !(other instanceof Player target) || visible(target));
         }
         boolean toggle() {

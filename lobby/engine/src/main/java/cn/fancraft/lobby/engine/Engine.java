@@ -60,6 +60,10 @@ public final class Engine implements AutoCloseable {
 
     /** 渲染不会触发动作、消耗冷却或增加统计。 */
     public Component render(Template template) { return template.render(new Run("",false)::read); }
+    public Component render(Template template,Map<String,Object> display) {
+        var run=new Run("",false);
+        return template.render(key->display.containsKey(key)?display.get(key):run.read(key));
+    }
     public boolean matches(Program.Rule condition) {
         return matches(condition,null,null);
     }

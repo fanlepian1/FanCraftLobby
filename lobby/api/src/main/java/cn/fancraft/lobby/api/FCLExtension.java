@@ -27,6 +27,8 @@ public interface FCLExtension extends AutoCloseable {
         void preference(Player player,String key,boolean value);
         boolean visible(Player viewer,Player subject);
         Player online(String name);
+        /** Request an early refresh after a provider's data changes. */
+        default void refreshDisplays(Player player) {}
         default boolean openMenu(Player player,String menu) { return false; }
     }
     interface Registration extends AutoCloseable {
@@ -50,6 +52,13 @@ public interface FCLExtension extends AutoCloseable {
     /** Synchronous, nonblocking callbacks. Conditions must be read-only. Null means unknown. */
     default Boolean condition(Player player,String name,Object input) { return null; }
     default boolean action(Player player,String name,Object input) { return false; }
+    record RankingEntry(String name,String value) {
+        public RankingEntry {
+            if (name.length()>96 || value.length()>96) throw new IllegalArgumentException("排行字段过长");
+        }
+    }
+    /** Return an already sorted, viewer-authorized snapshot. No blocking I/O. */
+    default List<RankingEntry> ranking(Player viewer,String source) { return List.of(); }
     default void tick() {}
     default void reload() {}
     default String diagnostics() { return ""; }

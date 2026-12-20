@@ -52,4 +52,43 @@ class FeaturePlanTest {
         Files.writeString(chat,Files.readString(chat).replace("%chat_message%",""));
         assertThrows(IllegalArgumentException.class,()->Gameplay.read(dir));
     }
+    @Test void identicalLabelsReuseEntities() throws Exception {
+        assertEquals(Gameplay.read(dir).hub().labels(),Gameplay.read(dir).hub().labels());
+    }
+    @Test void displayPlansValidatePagesReferencesAndIntervals() throws Exception {
+        var path=dir.resolve("modules/hologram/config.yml");
+        String config="""
+                config-version: 1
+                holograms:
+                  fcl:hologram/test:
+                    position: [8.5, 67, 10]
+                    personal: true
+                    right: "@next"
+                    pages:
+                      - lines:
+                          - {frames: ["%player_name%", "%hologram_page%"], refresh: 200ms}
+                          - {text: "%rank_name%", rank: {source: visits, position: 2}}
+                      - lines: ["end"]
+                """;
+        Files.writeString(path,config);
+        var label=Gameplay.read(dir).hub().labels().get("fcl:hologram/test");
+        assertEquals(2,label.height());
+        var frames=label.pages().getFirst().getFirst().frames();
+        assertEquals(frames.at(0),frames.at(400));
+        assertNotEquals(frames.at(0),frames.at(200));
+        for (String invalid:java.util.List.of(config.replace("200ms","99ms"),config.replace("true","false"),
+                config.replace("visits","unknown"),config.replace("@next","@typo"),
+                config.replace("\"end\"","{item: fcl:item/navigator}"))) {
+            Files.writeString(path,invalid);
+            assertThrows(IllegalArgumentException.class,()->Gameplay.read(dir));
+        }
+    }
+    @Test void tabSortCannotRepeatOrUseUnknownKeys() throws Exception {
+        Path file=dir.resolve("modules/tablist/config.yml");
+        String text=Files.readString(file);
+        for (String sort:java.util.List.of("[name, -name]","[invalid]")) {
+            Files.writeString(file,text+"\nsort: "+sort+"\n");
+            assertThrows(IllegalArgumentException.class,()->Gameplay.read(dir));
+        }
+    }
 }

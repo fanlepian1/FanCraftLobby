@@ -8,7 +8,7 @@ import org.yaml.snakeyaml.Yaml;
 import org.yaml.snakeyaml.constructor.SafeConstructor;
 
 /** 大厅资源的不可变快照。世界、场景和保护规则重启生效，菜单与快捷栏可整体替换。 */
-public record HubPlan(World world,Protection protection,Map<String,Npc> npcs,Map<String,Label> labels,
+public record HubPlan(World world,Protection protection,Map<String,Npc> npcs,Map<String,DisplayPlan.Label> labels,
                       Map<String,Menu> menus,String main,Map<Integer,Icon> hotbar,List<Bar> profiles,int selected,
                       String visibility) {
     public static final List<String> FILES=List.of("world","protection","npc","hologram","menu","hotbar","visibility");
@@ -22,7 +22,6 @@ public record HubPlan(World world,Protection protection,Map<String,Npc> npcs,Map
     public record Protection(String mode,boolean flight,boolean collision) {}
     public record Skin(String name,UUID uuid,String textures,String signature,String png,String cape,boolean slim) {}
     public record Npc(String type,Point pos,String name,Skin skin,double distance,long cooldown,Map<String,String> actions,NpcStyle style) {}
-    public record Label(Point pos,List<String> lines) {}
     public record Guard(Object source,Program.Rule rule) {
         @Override public boolean equals(Object other) { return other instanceof Guard g && source.equals(g.source); }
         @Override public int hashCode() { return source.hashCode(); }
@@ -161,20 +160,12 @@ public record HubPlan(World world,Protection protection,Map<String,Npc> npcs,Map
         });
         if (npcs.values().stream().filter(n->!n.style().route().isEmpty()).count()>16)
             throw new IllegalArgumentException("最多 16 个巡逻 NPC");
-        var labels=new HashMap<String,Label>();
+        var display=new DisplayPlan(program);
+        var labels=new HashMap<String,DisplayPlan.Label>();
         entries(sections.get("hologram"),"holograms","hologram",128).forEach((id,raw) -> {
             var f=new Fields(raw,id);
             Point pos=check(world,point(f.take("position")));
-            var lines=new ArrayList<String>();
-            for (Object line:f.list("lines")) {
-                if (!(line instanceof String text) || lines.size()>=8) throw f.bad("每组最多 8 行文本");
-                var template=new Template(text);
-                if (!Set.of("server_online","server_max","server_tps","memory_used").containsAll(template.dependencies()))
-                    throw f.bad("公共全息文字不允许私人占位符");
-                lines.add(text);
-            }
-            labels.put(id,new Label(pos,List.copyOf(lines)));
-            f.done();
+            labels.put(id,display.label(f,pos,npcs.keySet()));
         });
         var menu=sections.get("menu");
         var compiler=new MenuCompiler(menu,program);

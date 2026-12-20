@@ -2,13 +2,10 @@ package cn.fancraft.lobby.bootstrap;
 
 import cn.fancraft.lobby.engine.*;
 import cn.fancraft.lobby.kernel.ResourceScope;
-import net.kyori.adventure.text.Component;
 import net.minestom.server.coordinate.Pos;
 import net.minestom.server.entity.*;
 import net.minestom.server.entity.metadata.other.InteractionMeta;
-import net.minestom.server.entity.metadata.display.*;
 import java.util.*;
-import java.util.function.Function;
 
 /** NPC 无 AI。公共全息文字只在有观察者且文本发生变化时更新。 */
 final class Scene {
@@ -21,7 +18,7 @@ final class Scene {
     private static final class Part {
         final Object definition;
         final ResourceScope owner=new ResourceScope();
-        final List<Runnable> dynamic=new ArrayList<>();
+        Hologram label;
         NpcActor npc;
         Part(Object definition) { this.definition=definition; }
     }
@@ -40,7 +37,7 @@ final class Scene {
     }
 
     /** Keep the live index and its pins until every replacement and command has been staged. */
-    void replace(HubPlan hub,Function<String,Object> values,Runnable beforePublish) {
+    void replace(HubPlan hub,Runnable beforePublish) {
         var staged=new LinkedHashMap<String,Part>();
         var added=new ResourceScope();
         try {
@@ -53,7 +50,10 @@ final class Scene {
                     part=new Part(definition);
                     added.own("part",part.owner::close);
                     if (definition instanceof HubPlan.Npc npc) buildNpc(id,part,npc);
-                    else buildLabel(part,(HubPlan.Label)definition,values);
+                    else {
+                        Part owner=part;
+                        part.label=new Hologram((DisplayPlan.Label)definition,(entity,pos)->place(owner,entity,pos));
+                    }
                 }
                 staged.put(id,part);
             });
@@ -66,8 +66,12 @@ final class Scene {
         parts.forEach((key,part)->{ if (part!=staged.get(key)) retired.add(part); });
         parts.clear();
         parts.putAll(staged);
+        // Guard equality uses the YAML source. Shared condition definitions may have changed.
+        hub.labels().forEach((id,cfg)->parts.get(id).label.rebind(cfg));
         npcs.clear();
+        hits.clear();
         for (var part:parts.values()) if (part.npc!=null) npcs.put(part.npc.hitbox==null?part.npc:part.npc.hitbox,part.npc);
+        for (var part:parts.values()) if (part.label!=null && part.label.hitbox!=null) hits.put(part.label.hitbox,part.label);
         retired.forEach(this::release);
     }
     private void release(Part part) {
@@ -75,15 +79,25 @@ final class Scene {
     }
     void close() {
         npcs.clear();
+        hits.clear();
         parts.values().forEach(this::release);
         parts.clear();
     }
-    void tick() { for (var part:parts.values()) part.dynamic.forEach(Runnable::run); }
+    private final Map<Entity,Hologram> hits=new HashMap<>();
+    void tick(Gameplay host,long now) {
+        for (var part:parts.values()) if (part.label!=null) {
+            var anchor=parts.get(part.label.follow());
+            part.label.tick(host,now,anchor==null?null:anchor.npc);
+        }
+    }
     void pulse(Gameplay host) {
         long now=System.nanoTime();
         for (var actor:npcs.values()) actor.pulse(host,world,now);
     }
-    void forget(Player p,Gameplay.User user) { for (var actor:npcs.values()) actor.forget(p,user); }
+    void forget(Player p,Gameplay.User user) {
+        for (var actor:npcs.values()) actor.forget(p,user);
+        for (var part:parts.values()) if (part.label!=null) part.label.forget(p);
+    }
     Set<String> firstKeys() {
         var keys=new HashSet<String>();
         for (var actor:npcs.values()) keys.add(actor.firstKey);
@@ -92,8 +106,15 @@ final class Scene {
     String diagnostics() {
         long turns=0,events=0,moves=0,frames=0;
         for (var a:npcs.values()) { turns+=a.turns;events+=a.triggers;moves+=a.moves;frames+=a.frames; }
+        long updates=0,clicks=0,views=0;
+        for (var part:parts.values()) if (part.label!=null) {
+            updates+=part.label.updates;
+            clicks+=part.label.clicks;
+            views+=part.label.viewers();
+        }
         return " sceneParts="+parts.size()+" sceneCreated="+created+" scenePins="+world.pinned()+
-                " npcTurns="+turns+" npcEvents="+events+" npcMoves="+moves+" npcFrames="+frames;
+                " npcTurns="+turns+" npcEvents="+events+" npcMoves="+moves+" npcFrames="+frames+
+                " holoUpdates="+updates+" holoClicks="+clicks+" holoViews="+views;
     }
     private void buildNpc(String id,Part part,HubPlan.Npc def) {
         var actor=new NpcActor(id,def);
@@ -106,21 +127,7 @@ final class Scene {
         }
         part.npc=actor;
     }
-    private void buildLabel(Part part,HubPlan.Label label,Function<String,Object> values) {
-        int index=0;
-        for (String line:label.lines()) {
-            var entity=place(part,EntityType.TEXT_DISPLAY,LobbyWorld.pos(label.pos()).sub(0,0.29*index++,0));
-            var meta=(TextDisplayMeta)entity.getEntityMeta();
-            meta.setBillboardRenderConstraints(AbstractDisplayMeta.BillboardConstraints.CENTER);
-            var template=new Template(line);
-            meta.setText(template.render(values));
-            if (!template.dependencies().isEmpty()) part.dynamic.add(() -> {
-                if (entity.getViewers().isEmpty()) return;
-                Component next=template.render(values);
-                if (!next.equals(meta.getText())) meta.setText(next);
-            });
-        }
-    }
+    Hologram hologram(Entity target) { return hits.get(target); }
     NpcActor target(Player p,Entity target) {
         var npc=npcs.get(target);
         if (npc==null || target.isRemoved() || p.getInstance()!=world.instance || target.getInstance()!=world.instance
