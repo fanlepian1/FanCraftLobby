@@ -53,11 +53,15 @@ for(const name of ['docs','velocity/src/main/resources/servers.yml','lobby/boots
   mkdirSync(dirname(join(staging,name)),{recursive:true});
   cpSync(name,join(staging,name),{recursive:true});
 }
+if(v13){
+  cpSync('wiki',join(staging,'wiki'),{recursive:true});
+  copyFileSync('README.md',join(staging,'README.md'));
+}
 if(current){
   cpSync('works/governance/example',join(staging,'sdk/example'),{recursive:true});
   cpSync('lobby/services/src/main/resources/defaults/configs/security.yml',join(staging,'sdk/security-example.yml'));
 }
-writeFileSync(join(staging,'README.txt'),'FanCraftLobby '+version+' Dev · Java 25 · Minecraft 1.21.11\n'+(v101?'Fabric 子服桥支持 1.20.1～1.21.11 和 26.1～26.4.1，按游戏版本选择 Java。\n':'')+'先阅读 '+(v13?'docs/32-玩家管理与权限.md、':'')+(v12?'docs/31-展示系统.md、':'')+(v11?'docs/30-动作条件与变量.md、':'')+(v101?'docs/29-Fabric多版本桥.md、':'')+(v10?'docs/28-GUI菜单与物品.md、':'')+(v09?'docs/27-NPC系统.md、':'')+(v08?'docs/26-第八阶段部署与验收.md、':'')+(current?'docs/25-第七阶段运维与扩展.md、':'')+'docs/24-第六阶段大厅功能.md 和 docs/23-第五阶段跨服.md。\n仅部署各端的 JAR。标准大厅在 lobby/ 下，移除不需要的 extensions/*.jar 即可。\nIP2Region 数据库需另行配置。请勿把测试环境的离线登录配置用于生产。\n');
+writeFileSync(join(staging,'README.txt'),'FanCraftLobby '+version+' Dev · Java 25 · Minecraft 1.21.11\n'+(v101?'Fabric 子服桥支持 1.20.1～1.21.11 和 26.1～26.4.1，按游戏版本选择 Java。\n':'')+'先阅读 '+(v13?'README.md 开服指南和 wiki/README.md 配置索引。\n进阶文档见 docs/32-玩家管理与权限.md、':'')+(v12?'docs/31-展示系统.md、':'')+(v11?'docs/30-动作条件与变量.md、':'')+(v101?'docs/29-Fabric多版本桥.md、':'')+(v10?'docs/28-GUI菜单与物品.md、':'')+(v09?'docs/27-NPC系统.md、':'')+(v08?'docs/26-第八阶段部署与验收.md、':'')+(current?'docs/25-第七阶段运维与扩展.md、':'')+'docs/24-第六阶段大厅功能.md 和 docs/23-第五阶段跨服.md。\n仅部署各端的 JAR。标准大厅在 lobby/ 下，移除不需要的 extensions/*.jar 即可。\nIP2Region 数据库需另行配置。请勿把测试环境的离线登录配置用于生产。\n');
 const zip=join(out,'FanCraftLobby-'+version+'-dev.zip');
 execFileSync('jar',['--create','--no-manifest','--file',zip,'-C',staging,'.']);
 console.log('PASS package',zip,results.length,'artifacts');
