@@ -4,7 +4,7 @@
 
 以下五段配置可在默认石英广场一起试用。玩家从出生点向东走 10 格会看到入口提示，点击确认后开始倒计时。离开入口会取消，停留 3 秒会被送到西侧广场。本机测试无需代理，接入 Velocity 后可将出口改成子服。
 
-**从 0.14 或更早版本升级**　按[运维步骤](operations.md)备份，停服后换用同版本组件，执行 `java -jar FanCraftLobby-0.16.0.jar --init`。已有 YAML 会保留。先检查旧命令与别名是否占用了 `warp`、`warps`、`back`、`setwarp`、`delwarp`、`fly`、`portal`。示例坐标仅适用于新建的测试平台，真实地图请先看[地图与保护](world.md)。
+**从 0.14 或更早版本升级**　按[运维步骤](operations.md)备份，停服后换用同版本组件，执行 `java -jar FanCraftLobby-0.17.0.jar --init`。已有 YAML 会保留。先检查旧命令与别名是否占用了 `warp`、`warps`、`back`、`setwarp`、`delwarp`、`fly`、`portal`。示例坐标仅适用于新建的测试平台，真实地图请先看[地图与保护](world.md)。
 
 ## 1. 传送点和出生策略
 

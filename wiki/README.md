@@ -1,6 +1,6 @@
 # FanCraftLobby 服主配置 Wiki
 
-适用于 **0.16.0 Dev**。第一次使用先按 [README 开服](../README.md)，生成配置再对照本手册。所有大厅路径均从 **实际启动 JAR 的目录** 算起。压缩包中还有源码参考文件，修改它们不会改变运行中的大厅。
+适用于 **0.17.0 Dev**。第一次使用先按 [README 开服](../README.md)，生成配置再对照本手册。所有大厅路径均从 **实际启动 JAR 的目录** 算起。压缩包中还有源码参考文件，修改它们不会改变运行中的大厅。
 
 ## 第一次动手
 
@@ -30,6 +30,8 @@ fcl reload messages
 | 服务器组分配、协议过滤、跨服私聊、目录重载 | 代理的 `plugins/fancraft/servers.yml` 和 ViaVersion 配置 | [群组服配置](network.md) |
 | 转发、选服、维护、等待服、节点令牌 | 代理的 `velocity.toml`、`plugins/fancraft/servers.yml` 和各进程的环境变量 | [跨服部署](velocity.md) |
 | 坐姿、地域查询、扩展信任 | `extensions/FCL-GSit/config.yml`、`extensions/FCL-IP2Region/config.yml` | [扩展管理](extensions.md) |
+| 迁移 Leaf 的出生点、NPC、菜单、跳板和时区 | `data/imports/` 下的只读迁移结果 | [Leaf 迁移](leaf.md) |
+| 编译自定义扩展、订阅事件、查询服务 | 开发包的 `sdk/template/` | [开发教程](sdk.md) |
 | 备份、回退、排错、升级、内存测试 | `data/`、`logs/`、`cache/` 和控制台 | [运维手册](operations.md) |
 
 ## 编辑前要知道的规则

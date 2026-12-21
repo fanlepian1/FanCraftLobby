@@ -27,7 +27,11 @@ public final class Control implements AutoCloseable {
     private boolean stopped;
 
     public static URI endpoint(String value) {
-        URI uri=URI.create(value);
+        URI uri;
+        try { uri=URI.create(value); }
+        catch (IllegalArgumentException bad) { throw new IllegalArgumentException("控制地址格式无效"); }
+        if (uri.getPort()==0 || uri.getPort()>65535 || value.length()>512 || uri.getRawPath().contains("%"))
+            throw new IllegalArgumentException("控制地址端口或路径无效");
         if (uri.getHost()==null || uri.getUserInfo()!=null || uri.getQuery()!=null || uri.getFragment()!=null ||
             !("wss".equals(uri.getScheme()) || "ws".equals(uri.getScheme()) && "127.0.0.1".equals(uri.getHost())))
             throw new IllegalArgumentException("远程控制通道必须使用 WSS");
@@ -53,6 +57,10 @@ public final class Control implements AutoCloseable {
         last=0;
         seq=0;
         active=new WebSocketClient(address,draft(),headers,4000) {
+            @Override protected void onSetSSLParameters(javax.net.ssl.SSLParameters params) {
+                super.onSetSSLParameters(params);
+                params.setEndpointIdentificationAlgorithm("HTTPS");
+            }
             @Override public void onOpen(ServerHandshake h) {
                 synchronized (Control.this) { if (active==this) heartbeat(); }
             }

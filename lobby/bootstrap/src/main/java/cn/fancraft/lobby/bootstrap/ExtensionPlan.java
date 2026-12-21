@@ -26,13 +26,17 @@ record ExtensionPlan(String name,Path file,String main,Set<String> required,Set<
             if (entry==null) throw new IOException("缺少 fclextension.yml");
             Map<String,Object> spec;
             try (var in=jar.getInputStream(entry)) { spec=Extensions.yaml(in); }
-            if (!expected.equals(spec.get("name")) || !"0.7".equals(spec.get("api-version"))
+            if (!expected.equals(spec.get("name")) || !Set.of("0.7","0.17").contains(spec.get("api-version"))
                     || !(spec.get("version") instanceof String version) || !version.matches("[0-9]+[.][0-9]+[.][0-9]+([-+][a-zA-Z0-9.-]+)?")
                     || !(spec.get("main") instanceof String main) || !main.matches("[a-zA-Z_][a-zA-Z0-9_.$]{1,180}")
                     || jar.getJarEntry(main.replace('.','/')+".class")==null
-                    || OFFICIAL.containsKey(expected) && (!main.equals(OFFICIAL.get(expected)) || !version.equals("0.16.0")))
+                    || OFFICIAL.containsKey(expected) && (!main.equals(OFFICIAL.get(expected)) || !version.equals("0.17.0")))
                 throw new IOException("版本或入口不兼容");
-            return new ExtensionPlan(expected,file,main,dependencies(spec,"dependencies"),dependencies(spec,"soft-dependencies"));
+            var hard=dependencies(spec,"dependencies");
+            var soft=dependencies(spec,"soft-dependencies");
+            if (hard.contains(expected) || soft.contains(expected) || !Collections.disjoint(hard,soft))
+                throw new IOException("不能依赖自身或重复声明依赖");
+            return new ExtensionPlan(expected,file,main,hard,soft);
         }
     }
     static List<ExtensionPlan> discover(Path dir,Set<String> allowed) throws IOException {

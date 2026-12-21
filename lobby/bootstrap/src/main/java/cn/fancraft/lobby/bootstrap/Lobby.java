@@ -37,6 +37,11 @@ import java.util.function.Consumer;
 
 final class Lobby implements AutoCloseable {
     static final Logger CONTROL=LoggerFactory.getLogger("cn.fancraft.control");
+    private static final Logger AUDIT=LoggerFactory.getLogger("cn.fancraft.audit");
+    private final java.util.concurrent.atomic.AtomicBoolean inspecting=new java.util.concurrent.atomic.AtomicBoolean();
+    private ConfigFiles previous;
+    private DatabaseFiles databases;
+    private String lastRejection="none";
     private LobbyWorld world;
     private long rescues;
     private static final Set<String> OPTIONAL=Set.of("welcome","monitor","status");
@@ -90,6 +95,8 @@ final class Lobby implements AutoCloseable {
         active=safe?null:ConfigFiles.capture(root);
         if (!safe && !Settings.read(active.files()).equals(config)) throw new IOException("启动期间配置发生变化，请重试");
         var plan=safe?null:Gameplay.read(active.files());
+        databases=new DatabaseFiles(root,local);
+        databases.ready();
         boolean recovery=Files.exists(marker);
         Files.writeString(marker,ProcessHandle.current().pid()+"\n");
         if (recovery) CONTROL.warn("RECOVERY 上次未正常关闭，执行 SQLite quick_check");
@@ -114,9 +121,12 @@ final class Lobby implements AutoCloseable {
         }
         server.start("127.0.0.1",boot.port());
         ready=true;
+        if (!safe) synchronized (gameplay) {
+            gameplay.extensions.emit(cn.fancraft.lobby.api.FCLExtension.EventType.READY,null,Set.of());
+        }
         if (!safe && !local && System.getenv("FCL_CONTROL_URI")!=null)
             gameplay.network.start(() -> !ready || maintenance || !store.healthy());
-        CONTROL.info("READY FanCraftLobby 0.16.0 Dev id={} auth={} safe={} 127.0.0.1:{} protocol={} java={} startupMs={} {}",
+        CONTROL.info("READY FanCraftLobby 0.17.0 Dev id={} auth={} safe={} 127.0.0.1:{} protocol={} java={} startupMs={} {}",
                 boot.id(),local?"LOCAL-TEST":"VELOCITY",safe,boot.port(),MinecraftServer.PROTOCOL_VERSION,
                 Runtime.version(),(System.nanoTime()-start)/1_000_000,diagnostics());
     }
@@ -277,6 +287,12 @@ final class Lobby implements AutoCloseable {
                 if (sender instanceof Player p) gameplay.demo(p);
             },net.minestom.server.command.builder.arguments.ArgumentType.Literal("demo"));
             if (!safe) {
+                for (String operation:List.of("health","check","diff","extensions")) {
+                    cmd.addSyntax((sender,context)->{
+                        if (sender instanceof Player player) inspect(player,operation);
+                    },net.minestom.server.command.builder.arguments.ArgumentType.Literal("ops"),
+                            net.minestom.server.command.builder.arguments.ArgumentType.Literal(operation));
+                }
                 var args=net.minestom.server.command.builder.arguments.ArgumentType.StringArray("edit");
                 cmd.addSyntax((sender,context)->{
                     if (sender instanceof Player player) edit(player,"npc",String.join(" ",context.get(args)));
@@ -460,6 +476,60 @@ final class Lobby implements AutoCloseable {
         });
     }
 
+    private boolean inspector(Player p) {
+        synchronized (gameplay) { return gameplay.current(p)!=null && gameplay.permitted(p,"fcl.ops.inspect"); }
+    }
+    private void inspect(Player p,String op) {
+        if (!inspector(p)) {
+            p.sendMessage(config.messages().denied());
+            AUDIT.info("actor={} op={} result=denied",p.getUuid(),op);
+            return;
+        }
+        if (!inspecting.compareAndSet(false,true)) { p.sendMessage("诊断进行中。");return; }
+        Thread.startVirtualThread(()->{
+            try {
+                synchronized (this) {
+                    if (closed || !inspector(p)) return;
+                    String result;
+                    try {
+                        result=switch(op) {
+                            case "health" -> health();
+                            case "extensions" -> extensionInfo();
+                            default -> configure(new String[]{"fcl","config",op},op);
+                        };
+                        AUDIT.info("actor={} op={} result=ok",p.getUuid(),op);
+                    } catch (IOException | RuntimeException failure) {
+                        CONTROL.warn("CHECK REJECTED {}",publicError(failure));
+                        AUDIT.warn("actor={} op={} result=failed",p.getUuid(),op);
+                        result="检查失败，请查看控制台。";
+                    }
+                    if (inspector(p)) p.sendMessage(result.substring(0,Math.min(result.length(),1024)));
+                }
+            } finally { inspecting.set(false); }
+        });
+    }
+    private String extensionInfo() {
+        if (safe) return "EXTENSIONS safe";
+        synchronized (gameplay) { return gameplay.extensions.describe(); }
+    }
+    private String health() {
+        var reasons=new ArrayList<String>();
+        if (maintenance) reasons.add("maintenance");
+        if (safe) reasons.add("safe");
+        if (!store.healthy()) reasons.add("storage");
+        if (store.queued()*4>=boot.queue()*3) reasons.add("queue");
+        if (!safe && gameplay.pressure.level()>0) reasons.add("pressure");
+        if (!safe && !local && System.getenv("FCL_CONTROL_URI")!=null && gameplay.network.generation()==null)
+            reasons.add("control");
+        if (Double.isFinite(tps) && tps<19) reasons.add("tps");
+        return "HEALTH "+(reasons.isEmpty()?"OK":"WARN")+" reasons="+reasons+" online="+sessions.online()+
+                "/"+boot.capacity()+" tps="+(Double.isFinite(tps)?tps:"n/a")+" residentMiB="+resident()+
+                " queue="+store.queued()+"/"+boot.queue()+" generation="+generation+" rejected="+rejected+" "+store.metrics();
+    }
+    private static String resident() {
+        long bytes=ProcessMetrics.residentBytes();
+        return bytes<0?"n/a":Long.toString(bytes>>20);
+    }
     private String diagnostics() {
         return "ready="+(ready && !maintenance && store.healthy())+" maintenance="+maintenance+
                 " online="+sessions.online()+" reserved="+sessions.reserved()+" queue="+store.queued()+
@@ -473,14 +543,23 @@ final class Lobby implements AutoCloseable {
     }
 
     private Path exportDiagnostics() throws IOException {
-        Path reports=Files.createDirectories(root.resolve("logs/reports"));
+        Path reports=Files.createDirectories(ConfigFiles.path(root,"logs/reports"));
         Path file=Files.createTempFile(reports,"diagnostics-",".txt");
-        var report=new StringBuilder("FanCraftLobby 0.16.0 Dev / API 0.7.0 / schema 1\n");
+        var report=new StringBuilder("FanCraftLobby 0.17.0 Dev / API 0.17 / schema 1\n");
         report.append("server=").append(boot.id()).append(" local=").append(local)
                 .append(" safe=").append(safe).append(" java=").append(Runtime.version())
                 .append(" protocol=").append(MinecraftServer.PROTOCOL_VERSION)
                 .append(" minestom=").append(net.minestom.server.Git.version()).append('\n');
         report.append(diagnostics()).append('\n');
+        report.append(health()).append('\n').append(extensionInfo()).append('\n');
+        report.append("lastRejection=").append(lastRejection).append(" rollback=").append(previous!=null).append('\n');
+        if (!safe) try {
+            var disk=ConfigFiles.capture(root);
+            report.append("drift=").append(active.differences(disk)).append('\n');
+            disk.validate();
+            report.append("config=valid\n");
+        } catch (IOException | RuntimeException invalid) { report.append("config=invalid\n"); }
+        report.append("freeMiB=").append(Files.getFileStore(root).getUsableSpace()>>20).append('\n');
         for (var status:modules.status()) report.append(status).append('\n');
         Files.writeString(file,report);
         return root.relativize(file);
@@ -490,7 +569,7 @@ final class Lobby implements AutoCloseable {
         synchronized (gameplay) {return gameplay.current(p)!=null && gameplay.permitted(p,scope.equals("travel")?"fcl.warp.edit":"fcl."+scope+".edit");}
     }
     private void edit(Player p,String scope,String command) {
-        if (!editor(p,scope)) { p.sendMessage("没有权限。");return; }
+        if (!editor(p,scope)) { AUDIT.info("actor={} op={} result=denied",p.getUuid(),scope);p.sendMessage("没有权限。");return; }
         net.minestom.server.coordinate.Pos first;
         synchronized (gameplay) {
             var current=gameplay.current(p);
@@ -528,10 +607,12 @@ final class Lobby implements AutoCloseable {
                         CONTROL.warn("配置 edit rollback previous={}",id);
                         throw error;
                     }
+                    AUDIT.info("actor={} op={} result=ok generation={}",p.getUuid(),scope,generation);
                     CONTROL.info((scope.equals("travel")?"WARP":scope.toUpperCase(java.util.Locale.ROOT))+" EDIT actor={} op={} previous={} generation={}",p.getUuid(),command.split(" ")[0],id,generation);
                     p.sendMessage((scope.equals("npc")?"NPC":scope)+" 已更新，备份 "+id);
                 }
             } catch (RuntimeException | IOException ex) {
+                AUDIT.warn("actor={} op={} result=failed",p.getUuid(),scope);
                 CONTROL.warn((scope.equals("travel")?"WARP":scope.toUpperCase(java.util.Locale.ROOT))+" EDIT REJECTED actor={} error={}",p.getUuid(),publicError(ex));
                 if (p.isOnline()) p.sendMessage("编辑失败 "+publicError(ex));
             } finally {editing.set(false);}
@@ -542,14 +623,39 @@ final class Lobby implements AutoCloseable {
         if (closed || line.isBlank()) return;
         var parts=line.toLowerCase(Locale.ROOT).replaceFirst("^/","").split("\\s+");
         String cmd=String.join(" ",parts);
+        if (cmd.startsWith("fcl db ")) {
+            String op=Set.of("check","list","backup","verify").contains(parts[2])?parts[2]:"unknown";
+            try {
+                if (op.equals("verify") && parts.length==4) CONTROL.info("DB VERIFIED {}",databases.verifyBackup(parts[3]));
+                else if (parts.length!=3) throw new IllegalArgumentException("检查数据库命令参数");
+                else switch(op) {
+                    case "backup" -> {
+                        sessions.checkpoint();
+                        store.flush().orTimeout(10,TimeUnit.SECONDS).join();
+                        CONTROL.info("DB BACKUP id={}",databases.backup());
+                    }
+                    case "list" -> CONTROL.info("DB LIST {}",databases.list());
+                    case "check" -> CONTROL.info("DB OK {}",databases.check());
+                    default -> throw new IllegalArgumentException("fcl db check|backup|list|verify <id>");
+                }
+                AUDIT.info("actor=console op=db-{} result=ok",op);
+            } catch (Exception failure) {
+                AUDIT.warn("actor=console op=db-{} result=failed",op);
+                CONTROL.warn("DB REJECTED {}",publicError(failure));
+            }
+            return;
+        }
         if (cmd.equals("fcl reload") || cmd.startsWith("fcl reload ") || cmd.startsWith("fcl config ")) {
             long start=System.nanoTime();
-            String op=parts[1].equals("reload")?"reload":Set.of("backup","restore","migrate","check","diff").contains(parts[2])?parts[2]:"unknown";
+            String op=parts[1].equals("reload")?"reload":Set.of("backup","restore","migrate","check","diff","plan","repair").contains(parts[2])?parts[2]:"unknown";
             try {
                 String result=configure(parts,op);
+                AUDIT.info("actor=console op={} result=ok generation={}",op,generation);
                 CONTROL.info("{} actor=console op={} generation={} ms={}",result,op,generation,(System.nanoTime()-start)/1_000_000);
             } catch (IOException | RuntimeException e) {
                 rejected++;
+                lastRejection=op+"/"+e.getClass().getSimpleName();
+                AUDIT.warn("actor=console op={} result=failed generation={}",op,generation);
                 CONTROL.warn("REJECTED {} actor=console op={} generation={} ms={}",publicError(e),op,generation,(System.nanoTime()-start)/1_000_000);
             }
             return;
@@ -564,20 +670,31 @@ final class Lobby implements AutoCloseable {
             return;
         }
         switch (cmd) {
+            case "fcl health" -> CONTROL.info("{}",health());
+            case "fcl extensions" -> CONTROL.info("{}",extensionInfo());
             case "fcl sample" -> CONTROL.info("SAMPLE {} {} {}",ticks.drain(),ProcessMetrics.extended(),diagnostics());
             case "fcl diagnostics" -> CONTROL.info("DIAGNOSTICS {}",diagnostics());
-            case "fcl diagnostics export" -> CONTROL.info("REPORT {}",exportDiagnostics());
+            case "fcl diagnostics export" -> {
+                var file=exportDiagnostics();
+                CONTROL.info("REPORT {}",file);
+                AUDIT.info("actor=console op=diagnostics-export result=ok");
+            }
             case "fcl modules","fcl module status" -> modules.status().forEach(s -> CONTROL.info("{}",s));
             case "fcl maintenance on","fcl maintenance off" -> {
                 maintenance=parts[2].equals("on");
+                AUDIT.info("actor=console op=maintenance enabled={}",maintenance);
                 CONTROL.info("maintenance={}",maintenance);
             }
             default -> {
-                if (parts.length==4 && cmd.startsWith("fcl module ")) module(parts[2],parts[3]);
+                if (parts.length==4 && cmd.startsWith("fcl module ")) {
+                    try { module(parts[2],parts[3]); AUDIT.info("actor=console op=module action={} id={} result=ok",parts[2],parts[3]); }
+                    catch (RuntimeException error) { AUDIT.warn("actor=console op=module result=failed");throw error; }
+                }
                 else if (parts.length==3 && cmd.startsWith("fcl profile ")) {
                     var id=UUID.fromString(parts[2]);
                     CONTROL.info("PROFILE {}",store.lookup(id).orTimeout(3,TimeUnit.SECONDS).join());
-                } else CONTROL.info("stop | fcl announce <id> | fcl sample | fcl diagnostics | modules | module info/enable/disable/reload <id> | config check/diff/backup/migrate/restore <id> <scope> | reload [scope] | maintenance on/off | profile <uuid>");
+                    AUDIT.info("actor=console op=profile-read result=ok");
+                } else CONTROL.info("stop | fcl health | fcl extensions | fcl db check/backup/list/verify | fcl announce <id> | fcl sample | fcl diagnostics | modules | module info/enable/disable/reload <id> | config check/diff/plan/repair/backup/migrate/restore <id> <scope> | reload [changed|rollback|scope] | maintenance on/off | profile <uuid>");
             }
         }
     }
@@ -591,10 +708,17 @@ final class Lobby implements AutoCloseable {
         return message.substring(0,Math.min(240,message.length()));
     }
     private String configure(String[] parts,String op) throws IOException {
+        if (op.equals("reload") && parts.length==3 && parts[2].equals("rollback")) {
+            var target=previous;
+            if (safe || target==null) throw new IllegalStateException("没有可回退的上一版");
+            return publish(target,target.validate(),"rollback",null)+" memory-only";
+        }
         var disk=ConfigFiles.capture(root);
         if (op.equals("restore") && parts.length==5)
             return "RESTORE OK previous="+disk.restore(root,parts[3],parts[4])+" scope="+parts[4]+" disk-only";
         if (parts.length==3) switch (op) {
+            case "plan" -> { return "PLAN changes="+disk.differences(disk.complete()); }
+            case "repair" -> { return "REPAIR OK previous="+disk.install(root,disk.complete())+" disk-only"; }
             case "backup" -> { disk.validate(); return "BACKUP OK id="+disk.backup(root); }
             case "migrate" -> { return "MIGRATE OK previous="+disk.migrate(root)+" disk-only"; }
             case "check" -> { disk.validate(); return "CONFIG OK"; }
@@ -602,14 +726,15 @@ final class Lobby implements AutoCloseable {
                 if (safe) throw new IllegalStateException("安全模式无活动配置");
                 var next=disk.validate();
                 return "DIFF changed="+active.changes(disk)+" restart="+
-                        (!boot.equals(next.settings().boot()) || gameplay.restartRequired(next.content()));
+                        (!boot.equals(next.settings().boot()) || gameplay.restartRequired(next.content()))+" files="+active.differences(disk);
             }
             default -> { }
         }
         if (!op.equals("reload") || parts.length>3 && !(parts.length==4 && parts[2].equals("menu"))) throw new IllegalArgumentException("无效配置操作，恢复需要备份 ID 和范围");
         if (safe) throw new IllegalStateException("安全模式仅允许配置检查与修复");
         var scope=parts.length==2?"all":parts[2];
-        var candidate=active.select(disk,scope);
+        var candidate=scope.equals("changed")?disk:active.select(disk,scope);
+        if (scope.equals("changed") && active.equals(candidate)) return "RELOAD OK scope=changed changed=[]";
         var changed=active.changes(candidate);
         var parsed=candidate.validate();
         if (parts.length==4) gameplay.requireSingleMenu(parsed.content().hub(),parts[3]);
@@ -617,16 +742,31 @@ final class Lobby implements AutoCloseable {
         if (gameplay.restartRequired(parsed.content())) throw new IllegalArgumentException("地图、保护或显隐默认值变更需要重启 "+changed);
         return publish(candidate,parsed,scope,null);
     }
-    private String publish(ConfigFiles candidate,ConfigFiles.Parsed parsed,String scope,Player editor) {
+    private String publish(ConfigFiles candidate,ConfigFiles.Parsed parsed,String scope,Player editor) throws IOException {
         var changed=active.changes(candidate);
+        var prior=active.validate();
         // Parse off-thread and publish at a tick boundary.
         var done=new java.util.concurrent.CompletableFuture<Void>();
         MinecraftServer.getSchedulerManager().scheduleNextTick(()->{
             try {
                 synchronized (gameplay) {
                     if (editor!=null && !editor(editor,scope)) throw new IllegalStateException("会话或权限已失效");
-                    gameplay.replace(parsed.settings(),parsed.content(),changed,scope.equals("all"));
-                    apply(parsed.settings());
+                    gameplay.extensions.validateReload(changed);
+                    try {
+                        gameplay.replace(parsed.settings(),parsed.content(),changed,scope.equals("all"));
+                        apply(parsed.settings());
+                    } catch (RuntimeException error) {
+                        try {
+                            gameplay.replace(prior.settings(),prior.content(),changed,false);
+                            apply(prior.settings());
+                        } catch (RuntimeException rollback) {
+                            maintenance=true;
+                            CONTROL.error("ROLLBACK FAILED 已进入维护模式");
+                            error.addSuppressed(rollback);
+                        }
+                        throw error;
+                    }
+                    gameplay.extensions.emit(cn.fancraft.lobby.api.FCLExtension.EventType.RELOADED,null,changed);
                 }
                 done.complete(null);
             } catch (Throwable failure) { done.completeExceptionally(failure); }
@@ -635,6 +775,7 @@ final class Lobby implements AutoCloseable {
         catch (java.util.concurrent.CompletionException failure) {
             throw new IllegalArgumentException(publicError(failure.getCause()));
         }
+        if (!changed.isEmpty()) previous=active;
         active=candidate;
         if (!changed.isEmpty()) generation++;
         return "RELOAD OK scope="+scope+" changed="+changed;

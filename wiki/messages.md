@@ -4,7 +4,7 @@
 
 新服执行 `--init` 后，控制台输入 `fcl announce guide` 就能试发。默认没有自动轮播。两名玩家可以在同一大厅用 `/msg Alex 你好` 和 `/reply 收到` 测试私聊。
 
-**从 0.13 升级**　先按[运维指南](operations.md)备份，停服并替换同版本组件。执行 `java -jar FanCraftLobby-0.16.0.jar --init` 补齐文件。已有聊天配置会保留，请手动合入需要的新字段。检查自定义命令及别名是否占用下表命令或 `/announce`。基础欢迎语仍在 [configs/messages.yml](basics.md)，进出提示见[玩家与权限](players.md)。
+**从 0.13 升级**　先按[运维指南](operations.md)备份，停服并替换同版本组件。执行 `java -jar FanCraftLobby-0.17.0.jar --init` 补齐文件。已有聊天配置会保留，请手动合入需要的新字段。检查自定义命令及别名是否占用下表命令或 `/announce`。基础欢迎语仍在 [configs/messages.yml](basics.md)，进出提示见[玩家与权限](players.md)。
 
 ## 频道与私聊
 

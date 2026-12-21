@@ -20,6 +20,21 @@ public final class SqliteStore implements PlayerStore {
     private final AtomicReference<Throwable> fault=new AtomicReference<>();
     private final int timeout;
     private Connection db;
+    // Worker-owned, invalidated in the same queue as every profile write.
+    private final java.util.LinkedHashMap<UUID,Profile> profiles=new java.util.LinkedHashMap<>(256,0.75f,true);
+    private volatile long hits,misses;
+    private volatile int cached;
+    private Profile remember(Profile profile) {
+        profiles.put(profile.id(),profile);
+        if (profiles.size()>256) profiles.pollFirstEntry();
+        cached=profiles.size();
+        return profile;
+    }
+    private void forget(UUID id) { profiles.remove(id); cached=profiles.size(); }
+    public String metrics() {
+        return "dbCache="+cached+" dbHits="+hits+" dbMisses="+misses+" dbTasks="+writer.getCompletedTaskCount()+
+                " dbFault="+(fault.get()==null?"none":fault.get().getClass().getSimpleName());
+    }
     private final Yaml values=new Yaml(new SafeConstructor(new LoaderOptions()));
     private boolean closed;
 
@@ -41,6 +56,9 @@ public final class SqliteStore implements PlayerStore {
                     s.execute("PRAGMA foreign_keys=ON");
                     s.execute("PRAGMA journal_mode=WAL");
                     s.execute("PRAGMA synchronous=FULL");
+                    s.execute("PRAGMA cache_size=-2048");
+                    s.execute("PRAGMA wal_autocheckpoint=512");
+                    s.execute("PRAGMA journal_size_limit=8388608");
                     migrate(s);
                 }
                 return null;
@@ -132,7 +150,7 @@ public final class SqliteStore implements PlayerStore {
                 s.setLong(4,now);
                 try (var r=s.executeQuery()) {
                     if (!r.next()) throw new SQLException("入厅写入未返回档案");
-                    return profile(id,r);
+                    return remember(profile(id,r));
                 }
             }
         });
@@ -144,6 +162,7 @@ public final class SqliteStore implements PlayerStore {
 
     public CompletableFuture<Void> lastServer(UUID id,String target) {
         return submit(() -> {
+            forget(id);
             try (var s=db.prepareStatement("UPDATE players SET last_server=? WHERE uuid=?")) {
                 s.setString(1,target);
                 s.setString(2,id.toString());
@@ -155,10 +174,13 @@ public final class SqliteStore implements PlayerStore {
 
     @Override public CompletableFuture<Optional<Profile>> lookup(UUID id) {
         return submit(() -> {
+            var known=profiles.get(id);
+            if (known!=null) { hits++;return Optional.of(known); }
+            misses++;
             try (var s=db.prepareStatement("SELECT name,visits,total_ms,first_join,last_join,last_server FROM players WHERE uuid=?")) {
                 s.setString(1,id.toString());
                 try (var r=s.executeQuery()) {
-                    return r.next()?Optional.of(profile(id,r)):Optional.empty();
+                    return r.next()?Optional.of(remember(profile(id,r))):Optional.empty();
                 }
             }
         });
@@ -167,6 +189,7 @@ public final class SqliteStore implements PlayerStore {
     @Override public CompletableFuture<Void> addTime(UUID id,long elapsedMillis) {
         if (elapsedMillis<0) throw new IllegalArgumentException("在线时长不能为负");
         return submit(() -> {
+            forget(id);
             try (var s=db.prepareStatement("UPDATE players SET total_ms=total_ms+? WHERE uuid=?")) {
                 s.setLong(1,elapsedMillis);
                 s.setString(2,id.toString());

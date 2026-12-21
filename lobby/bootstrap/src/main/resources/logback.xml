@@ -19,6 +19,30 @@
         <maxFlushTime>3000</maxFlushTime>
         <appender-ref ref="file"/>
     </appender>
+    <appender name="audit" class="ch.qos.logback.core.rolling.RollingFileAppender">
+        <file>logs/audit.log</file>
+        <rollingPolicy class="ch.qos.logback.core.rolling.SizeAndTimeBasedRollingPolicy">
+            <fileNamePattern>logs/archive/audit.%d{yyyy-MM-dd}.%i.log.gz</fileNamePattern>
+            <maxFileSize>4MB</maxFileSize>
+            <maxHistory>30</maxHistory>
+            <totalSizeCap>64MB</totalSizeCap>
+            <cleanHistoryOnStart>true</cleanHistoryOnStart>
+        </rollingPolicy>
+        <encoder><charset>UTF-8</charset><pattern>${format}</pattern></encoder>
+    </appender>
+    <appender name="warnings" class="ch.qos.logback.core.rolling.RollingFileAppender">
+        <filter class="ch.qos.logback.classic.filter.ThresholdFilter"><level>WARN</level></filter>
+        <file>logs/warnings.log</file>
+        <rollingPolicy class="ch.qos.logback.core.rolling.SizeAndTimeBasedRollingPolicy">
+            <fileNamePattern>logs/archive/warnings.%d{yyyy-MM-dd}.%i.log.gz</fileNamePattern>
+            <maxFileSize>4MB</maxFileSize>
+            <maxHistory>7</maxHistory>
+            <totalSizeCap>32MB</totalSizeCap>
+            <cleanHistoryOnStart>true</cleanHistoryOnStart>
+        </rollingPolicy>
+        <encoder><charset>UTF-8</charset><pattern>${format}</pattern></encoder>
+    </appender>
+    <logger name="cn.fancraft.audit" level="INFO" additivity="false"><appender-ref ref="audit"/></logger>
     <logger name="cn.fancraft.control" level="INFO"/>
-    <root level="INFO"><appender-ref ref="console"/><appender-ref ref="async"/></root>
+    <root level="INFO"><appender-ref ref="console"/><appender-ref ref="async"/><appender-ref ref="warnings"/></root>
 </configuration>

@@ -8,7 +8,18 @@ import net.minestom.server.entity.Player;
 
 /** Experimental, bound to the host Minestom build. Callbacks must not block the game thread. */
 public interface FCLExtension extends AutoCloseable {
+    enum EventType { READY, JOIN, LEAVE, RELOADED, STOPPING }
+    /** Immutable event. Player id is present only on JOIN and LEAVE. */
+    record Event(EventType type,UUID player,Set<String> changes) {
+        public Event { changes=Set.copyOf(changes); }
+    }
     interface Context {
+        /** Register during enable. The host closes the listener when this module stops. */
+        default Registration listen(EventType type,java.util.function.Consumer<Event> callback) {
+            throw new UnsupportedOperationException("Requires API 0.17");
+        }
+        /** Available services of an explicitly declared dependency. */
+        default Set<String> services(String provider) { return Set.of(); }
         /** 本扩展的稳定名称。注册只允许在 enable 期间进行。 */
         String name();
         Path directory();
@@ -61,6 +72,8 @@ public interface FCLExtension extends AutoCloseable {
     /** Return an already sorted, viewer-authorized snapshot. No blocking I/O. */
     default List<RankingEntry> ranking(Player viewer,String source) { return List.of(); }
     default void tick() {}
+    /** Read-only preflight before any live objects are changed. Throw to reject the entire publication. */
+    default void validateReload(Set<String> changed) {}
     default void reload() {}
     default String diagnostics() { return ""; }
     @Override void close();

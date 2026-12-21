@@ -1,0 +1,6 @@
+name: WelcomeStats
+version: 1.0.0
+api-version: "0.17"
+main: example.WelcomeStats
+dependencies: []
+soft-dependencies: [Greeter]

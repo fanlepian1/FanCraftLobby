@@ -31,6 +31,12 @@ public final class Main {
                 System.out.println("NPC PACK "+NpcPack.export(root,ConfigFiles.capture(root).validate().content().hub()));
                 return;
             }
+            if (args.length>0 && (args[0].startsWith("--db-") || args[0].equals("--repair") ||
+                    args[0].equals("--plan") || args[0].equals("--leaf-import") || args[0].equals("--doctor"))) {
+                System.setProperty("logback.configurationFile","logback-preflight.xml");
+                Maintenance.run(Path.of(".").toAbsolutePath().normalize(),args);
+                return;
+            }
             var options=Set.of(args);
             if (!Set.of("--local","--safe","--check","--init","--migrate").containsAll(options))
                 throw new IllegalArgumentException("支持 --local --safe --check --init --migrate");
@@ -41,8 +47,8 @@ public final class Main {
                 System.out.println("CONFIG OK");
                 return;
             }
-            Files.createDirectories(root.resolve("data"));
-            try (var channel=FileChannel.open(root.resolve("data/instance.lock"),
+            Files.createDirectories(ConfigFiles.path(root,"data"));
+            try (var channel=FileChannel.open(ConfigFiles.path(root,"data/instance.lock"),
                     StandardOpenOption.CREATE,StandardOpenOption.WRITE);
                  var lock=channel.tryLock()) {
                 if (lock==null) throw new IllegalStateException("运行目录已被占用");

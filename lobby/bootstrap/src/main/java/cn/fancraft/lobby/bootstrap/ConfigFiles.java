@@ -86,6 +86,54 @@ record ConfigFiles(Map<String,String> files) {
     record Parsed(Settings settings,Gameplay.Content content) {}
     Parsed validate() throws IOException { return new Parsed(Settings.read(files),Gameplay.read(files)); }
 
+    /** Restore missing files and core fields, preserving user text and custom module collections. */
+    ConfigFiles complete() throws IOException {
+        var next=new TreeMap<>(files);
+        boolean shared=files.keySet().stream().anyMatch(n->n.startsWith(SHARED));
+        for (String key:FIXED) {
+            if (key.startsWith("modules/") && files.containsKey(key)) continue;
+            String resource=key.startsWith("modules/")?"/hub/"+group(key)+".yml":"/defaults/"+key;
+            var template=resource(resource);
+            if (!files.containsKey(key)) { next.put(key,template);continue; }
+            String text=files.get(key);
+            Map<String,Object> actual;
+            var options=new org.yaml.snakeyaml.LoaderOptions();
+            options.setAllowDuplicateKeys(false);
+            options.setMaxAliasesForCollections(0);
+            options.setNestingDepthLimit(8);
+            try { actual=Objects.requireNonNull(new org.yaml.snakeyaml.Yaml(
+                    new org.yaml.snakeyaml.constructor.SafeConstructor(options)).load(text)); }
+            catch (RuntimeException bad) { throw new IllegalArgumentException(key+" YAML 无法补全"); }
+            if (!actual.containsKey("config-version"))
+                throw new IllegalArgumentException(key+" 缺少版本，请先核对来源");
+            Map<String,Object> defaults=Extensions.yaml(new java.io.ByteArrayInputStream(template.getBytes(StandardCharsets.UTF_8)));
+            StringBuilder append=new StringBuilder();
+            for (String field:new TreeSet<>(defaults.keySet())) {
+                if (actual.containsKey(field) || key.equals(SECURITY) && Integer.valueOf(1).equals(actual.get("config-version"))
+                        && !field.equals("secret-env")) continue;
+                String line=template.lines().filter(l->l.startsWith(field+":")).findFirst().orElseThrow();
+                append.append(line).append('\n');
+            }
+            if (!append.isEmpty()) next.put(key,text+"\n# FCL 补全缺失项\n"+append);
+        }
+        if (!shared) {
+            next.put(SHARED+"engine.yml",resource("/engine.yml"));
+            next.put(SHARED+"lobby.yml",resource("/hub/lobby.yml"));
+        }
+        var completed=new ConfigFiles(next).upgrade();
+        completed.validate();
+        return completed;
+    }
+    private static String resource(String name) throws IOException {
+        try (var in=Objects.requireNonNull(ConfigFiles.class.getResourceAsStream(name),name)) {
+            return new String(in.readAllBytes(),StandardCharsets.UTF_8);
+        }
+    }
+    List<String> differences(ConfigFiles other) {
+        var names=new TreeSet<>(files.keySet());
+        names.addAll(other.files.keySet());
+        return names.stream().filter(n->!Objects.equals(files.get(n),other.files.get(n))).toList();
+    }
     ConfigFiles upgrade() {
         Settings.read(files);
         String old=files.get(SECURITY);

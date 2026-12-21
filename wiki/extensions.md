@@ -8,7 +8,7 @@
 
 ## 坐姿与骑乘
 
-`FCL-GSit-0.16.0.jar` 读取 `extensions/FCL-GSit/config.yml`。以下为完整示例，默认需要对方同意才能叠坐。
+`FCL-GSit-0.17.0.jar` 读取 `extensions/FCL-GSit/config.yml`。以下为完整示例，默认需要对方同意才能叠坐。
 
 ```yaml
 sit: true
@@ -35,7 +35,7 @@ request-seconds: 15
 
 ## IP 地域查询
 
-`FCL-IP2Region-0.16.0.jar` 读取 `extensions/FCL-IP2Region/config.yml`。建议使用以下完整配置。
+`FCL-IP2Region-0.17.0.jar` 读取 `extensions/FCL-IP2Region/config.yml`。建议使用以下完整配置。
 
 ```yaml
 public-country: true
@@ -57,4 +57,4 @@ cache-seconds: 300
 
 ## 第三方扩展
 
-检查来源与版本后，将扩展描述文件 `fclextension.yml` 中的名称加入 `configs/security.yml` 的 trusted-extensions 列表，例如 `trusted-extensions: [Greeter]`。这里填写扩展名，不填文件名。最多 16 个第三方名称，FCL- 前缀为官方保留。白名单不能隔离恶意代码，只安装可信扩展。开发包提供 sdk 和示例，见 [扩展开发与生命周期](../docs/25-第七阶段运维与扩展.md)。
+检查来源与版本后，将扩展描述文件 `fclextension.yml` 中的名称加入 `configs/security.yml` 的 trusted-extensions 列表，例如 `trusted-extensions: [Greeter]`。这里填写扩展名，不填文件名。最多 16 个第三方名称，FCL- 前缀为官方保留。白名单不能隔离恶意代码，只安装可信扩展。开发包提供 sdk 和示例，见 [SDK 开发教程](sdk.md)和[历史接口说明](../docs/25-第七阶段运维与扩展.md)。

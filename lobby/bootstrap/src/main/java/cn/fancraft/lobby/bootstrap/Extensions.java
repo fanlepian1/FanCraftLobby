@@ -2,6 +2,8 @@ package cn.fancraft.lobby.bootstrap;
 
 import cn.fancraft.lobby.api.FCLExtension;
 import cn.fancraft.lobby.api.FCLExtension.Registration;
+import cn.fancraft.lobby.api.FCLExtension.Event;
+import cn.fancraft.lobby.api.FCLExtension.EventType;
 import cn.fancraft.lobby.kernel.ResourceScope;
 import net.minestom.server.MinecraftServer;
 import net.minestom.server.entity.Player;
@@ -60,6 +62,31 @@ final class Extensions implements AutoCloseable {
                 Lobby.CONTROL.warn("EXT {} 加载失败，已回收 {}",plan.name(),e.getClass().getSimpleName());
             }
         }
+    }
+    void validateReload(Set<String> changes) {
+        for (var m:List.copyOf(modules.values())) {
+            try { m.extension.validateReload(Set.copyOf(changes)); }
+            catch (RuntimeException | AssertionError | LinkageError bad) {
+                throw new IllegalArgumentException("扩展拒绝重载 "+m.name()+" "+bad.getClass().getSimpleName());
+            }
+        }
+    }
+    void emit(EventType type,Player player,Set<String> changes) {
+        if (modules.isEmpty()) return;
+        Event event=new Event(type,player==null?null:player.getUuid(),changes);
+        var snapshot=List.copyOf(modules.values());
+        for (var m:type==EventType.STOPPING?snapshot.reversed():snapshot) {
+            var handlers=m.listeners.get(type);
+            if (handlers!=null) for (var h:List.copyOf(handlers))
+                if (h.active) m.call("listener-"+h.id,()->h.callback.accept(event));
+        }
+    }
+    String describe() {
+        var result=new StringBuilder("EXTENSIONS active="+modules.size()+" disabled="+failures);
+        for (var m:modules.values()) result.append(" ").append(m.name()).append("[required=").append(m.plan.required())
+                .append(",optional=").append(m.plan.optional()).append(",services=").append(m.services.keySet())
+                .append(",resources=").append(m.owner.counts()).append("]");
+        return result.toString();
     }
     void each(Consumer<FCLExtension> callback) {
         for (var m:List.copyOf(modules.values())) m.call("event",()->callback.accept(m.extension));
@@ -152,7 +179,7 @@ final class Extensions implements AutoCloseable {
         modules.clear();
     }
     private static class Handle implements Registration {
-        boolean active=true;
+        volatile boolean active=true;
         final Runnable release;
         Handle(Runnable release) { this.release=release; }
         @Override public synchronized void close() {
@@ -161,6 +188,11 @@ final class Extensions implements AutoCloseable {
                 release.run();
             }
         }
+    }
+    private static final class Listener extends Handle {
+        final int id;
+        final Consumer<Event> callback;
+        Listener(int id,Consumer<Event> callback) { super(()->{});this.id=id;this.callback=callback; }
     }
     private static final class Job extends Handle {
         final int period;
@@ -172,6 +204,7 @@ final class Extensions implements AutoCloseable {
         final Path dir;
         final String namespace;
         final ResourceScope owner=new ResourceScope();
+        final Map<EventType,List<Listener>> listeners=new EnumMap<>(EventType.class);
         final List<Job> tasks=new ArrayList<>();
         final Map<String,UnaryOperator<String>> services=new HashMap<>();
         final Map<String,Integer> strikes=new HashMap<>();
@@ -245,6 +278,18 @@ final class Extensions implements AutoCloseable {
                 catch (LinkageError | AssertionError e) { throw new IllegalStateException("扩展资源关闭异常",e); }
             });
             return handle;
+        }
+        @Override public Registration listen(EventType type,Consumer<Event> callback) {
+            reserve();
+            var listener=new Listener(registrations,Objects.requireNonNull(callback));
+            listeners.computeIfAbsent(type,k->new ArrayList<>()).add(listener);
+            owner.own("listener",listener::close);
+            return listener;
+        }
+        @Override public Set<String> services(String provider) {
+            if (closed || !(plan.required().contains(provider) || plan.optional().contains(provider))) return Set.of();
+            var target=modules.get(provider);
+            return target==null?Set.of():Set.copyOf(target.services.keySet());
         }
         @Override public Registration every(int seconds,Runnable callback) {
             reserve();
@@ -321,6 +366,7 @@ final class Extensions implements AutoCloseable {
             try { owner.close(); }
             catch (RuntimeException e) { Lobby.CONTROL.warn("EXT {} 资源回收异常",name()); }
             tasks.clear();
+            listeners.clear();
         }
     }
 }

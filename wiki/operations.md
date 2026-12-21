@@ -2,6 +2,41 @@
 
 # 日常运维与故障排查
 
+## 开服前的三项检查
+
+首次安装先运行 `--init`。下列命令均在独立的大厅运行目录执行。
+
+```sh
+java -jar FanCraftLobby-0.17.0.jar --check
+java -jar FanCraftLobby-0.17.0.jar --doctor --local
+java -jar FanCraftLobby-0.17.0.jar --world-check
+```
+
+第一条编译核心配置和玩法配置。第二条检查目录、剩余空间和扩展描述。正式部署去掉 `--local`，在与服务进程相同的环境中运行，额外检查转发密钥是否设置、控制地址、节点标识和令牌格式。第三条核对地图。doctor 不加载第三方代码，不连接实际代理，不检测端口是否被占用。
+
+| 提示 | 处理方向 |
+| --- | --- |
+| missing-forwarding-secret | 检查 security.yml 中 secret-env 指向的环境变量，勿把实际值贴到工单 |
+| control-disabled | 如需选服，按 [Velocity 部署](velocity.md)设置控制地址与节点令牌 |
+| invalid-control-endpoint | 远程使用 WSS，本机明文仅支持 127.0.0.1。地址不能带账号、查询、片段或百分号编码路径 |
+| node-id-mismatch | 核对 FCL_NODE_ID 与大厅 server-id |
+| unresolved-extensions | 检查白名单、JAR 命名、入口和强依赖 |
+| low-disk、read-only | 检查运行目录的写权限与磁盘，低于 512 MiB 会提示空间不足 |
+
+## 配置缺项或从旧版升级
+
+先保留整个运行目录副本，停服后用新 JAR 预览。
+
+```sh
+java -jar FanCraftLobby-0.17.0.jar --plan
+java -jar FanCraftLobby-0.17.0.jar --repair
+java -jar FanCraftLobby-0.17.0.jar --check
+```
+
+`--plan` 只列可能变化的文件。核对清单后再运行 `--repair`，它会补齐缺失的受管文件、核心配置的缺失根键，并把 security v1 迁到 v2。已有键、注释和自定义权限不重写。已有玩法文件不会自动填入示例菜单、NPC 或动作。已有 shared 自定义目录时也不强行加入默认示例。如果版本不明、YAML 有误或跨文件引用无效，会拒绝安装。
+
+写入前会校验候选配置并备份旧文件。输出中的 previous 是备份 ID，unchanged 表示无需写入。损坏或不完整的旧配置可能无法直接通过恢复校验，请保留整目录副本。在线可执行 `fcl config plan` 和 `fcl config repair`，后者只更新磁盘。执行 `fcl config diff` 后再决定重载还是重启。
+
 ## 改配置时怎样防止误操作
 
 在大厅控制台操作。先执行 `fcl config backup`，记录输出的 32 位备份 ID。**备份读取磁盘里的文件**，因此先备份再改动。快照位于 `data/backups/config/`。
@@ -12,7 +47,8 @@
 | 传送点、区域或移动策略 | 分别用 `fcl reload travel`、`fcl reload region`、`fcl reload movement`。一起改动引用时用 `fcl reload`。发布会取消正在等待的传送，玩家需离开再走入传送门 |
 | 只改公告或翻译 | 执行 `fcl reload announcement`，用 `fcl announce guide` 试发已有模板。`fcl reload messages` 管理基础欢迎语，聊天反馈用 `fcl reload chat` |
 | 只改一个菜单 | `fcl reload menu servers` 只发布选服页。修改多个菜单或入口用 `fcl reload menu` |
-| 多个模块相互引用 | 同时写完所有文件，检查后执行 `fcl reload`。只重载单组时其他模块仍使用旧快照 |
+| 多个模块相互引用 | 一起修改，检查后执行 `fcl reload changed`，只处理有变化的组。没有变化时直接返回。完整 `fcl reload` 还会通知旧扩展刷新 |
+| 已经发布成功但想撤销 | 执行 `fcl reload rollback` 切回上一版活动配置。仅保留一个历史快照，再执行一次会切回。不会改磁盘，重启前请修复源文件 |
 | 端口、人数、视距、地图、保护、初始显隐、扩展 JAR | `fcl config diff` 可判断受管配置是否需重启。扩展 JAR 和扩展自己的配置需要单独检查 |
 | Velocity 目录或令牌 | 按 [跨服配置](velocity.md) 协调重启对应进程 |
 
@@ -26,8 +62,50 @@
 
 1. 执行 `fcl maintenance on`，在代理端确认停止分流并转移玩家。输入 `stop`，等待 `STOPPED`。不要同时启动两个指向同一目录的进程。
 2. 停服后备份整个运行目录，尤其是 `config.yml`、`configs/`、`modules/`、`worlds/`、`data/` 和 `extensions/`。另存代理和子服配置，密钥单独安全备份。不要把数据库、日志或备份提交到公开仓库。
-3. 在副本上替换同版本组件。`--init` 补缺失文件，不覆盖已有自定义配置。旧 security v1 升级可执行 `java -jar FanCraftLobby-0.16.0.jar --migrate`，然后执行 `--check` 和 `--world-check`。迁移命令不导入 Paper 插件数据。
+3. 在副本上替换同版本组件。`--init` 补缺失文件，不覆盖已有自定义配置。旧 security v1 升级可执行 `java -jar FanCraftLobby-0.17.0.jar --migrate`，然后执行 `--check` 和 `--world-check`。迁移命令不导入 Paper 插件数据。
 4. 先隔离测试，再用正式入口检查权限、位置、菜单和跨服。核对维护状态，验收通过后恢复分流。若升级失败，先停服并恢复配套的旧程序和数据。地图单独回退见 [换图](world.md)。
+
+## SQLite 备份与恢复
+
+正式服数据库是 `data/fancraft.db`，本机测试是 `data/local-test.db`。两者完全分开，控制台始终操作当前数据库。配置备份和数据库备份分别进行。
+
+### 在线备份
+
+在大厅控制台依次执行，替换下方的 ID。
+
+```text
+fcl db check
+fcl db backup
+fcl db list
+fcl db verify <ID>
+```
+
+备份前提交在线时长并等待已入队操作完成，再通过独立 SQLite 连接创建一致性副本。备份会占用磁盘和 I/O，建议低峰执行。数据快照不会包含之后发生的变更。不要只复制在线数据库的主文件。
+
+记录 `DB BACKUP id=` 后的 32 位 ID。将 `data/backups/sqlite/fancraft/<ID>/` 整个目录复制到独立存储，测试服用 local-test。目录中的 snapshot.db 和 sha256 必须一起保留。列表只显示最近 20 项，不会自动删除旧备份。校验和可发现意外损坏，恢复时仍应使用可信来源。
+
+### 停服恢复
+
+1. 开维护，转移玩家，正常执行 stop，确认原进程已退出。保留最新数据副本。
+2. 将目标备份放回对应目录，先验证，再恢复。命令中把 BACKUP_ID 换成实际值。下面以正式库为例，演练本机库时每行末尾都加 `--local`。
+
+```sh
+java -jar FanCraftLobby-0.17.0.jar --db-list
+java -jar FanCraftLobby-0.17.0.jar --db-verify BACKUP_ID
+java -jar FanCraftLobby-0.17.0.jar --db-restore BACKUP_ID
+java -jar FanCraftLobby-0.17.0.jar --db-check
+```
+
+3. 确认 schema、玩家数量及抽样档案后再开放。停服状态下也可用 `--db-backup` 制作快照。
+4. 恢复时先检查摘要、SQLite 完整性、外键和核心表结构。原库、WAL、SHM 和 journal 如存在会保存在同一备份根下的 previous-* 目录。原库本身可能已损坏，不能将此目录当成已验证快照。
+5. 若恢复中途断电，`data/fancraft.restore` 或 `data/local-test.restore` 会阻止下一次启动。先完整复制 data，按标记中的目录名核对旧文件是否全部移入 previous-*。在隔离副本内使用完整、已验证的快照恢复并执行检查，确认一致后再整体替换。切勿将旧 WAL 与新库混用或直接删除生产标记启动。
+
+## 状态、审计和游戏内检查
+
+- `fcl health` 打印健康原因、TPS、驻留内存、写队列、配置代次和档案缓存统计。Windows 显示工作集，Linux 显示 RSS。刚启动时 TPS 可能显示 n/a。storage 表示出现存储错误，先开维护并保留数据库。pressure 或 queue 持续出现时检查视距、任务和磁盘。
+- `fcl extensions` 显示强依赖、软依赖、服务、资源和隔离信息。使用 `fcl diagnostics export` 将运行统计、待发布文件、最近一次重载失败类别与剩余空间导出到 logs/reports。分享前先检查节点名、扩展名等环境信息。
+- 给可信管理组授予 `fcl.ops.inspect` 后，可以在游戏里用 `/fcl ops health`、`/fcl ops check`、`/fcl ops diff`、`/fcl ops extensions`。这些入口只读。检查在后台执行，返回前复核在线会话与权限。安全模式不启用游戏内检查。
+- `logs/latest.log` 保留普通运行信息，单卷 16 MiB，历史 7 天、128 MiB。警告和错误另写 `logs/warnings.log`，单卷 4 MiB，历史 7 天、32 MiB。`logs/audit.log` 单独记录配置操作、维护切换、数据库操作、部分管理和权限拒绝，单卷 4 MiB，历史 30 天、64 MiB。压缩历史位于 logs/archive，启动时也执行过期清理。诊断导出和数据备份需自行管理保留周期。
 
 ## 先看哪些指标
 

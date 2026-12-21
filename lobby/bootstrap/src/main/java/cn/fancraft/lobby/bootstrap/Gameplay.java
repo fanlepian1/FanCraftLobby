@@ -10,6 +10,7 @@ import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.event.ClickEvent;
 import net.minestom.server.MinecraftServer;
 import net.minestom.server.particle.Particle;
+import cn.fancraft.lobby.api.FCLExtension.EventType;
 import net.minestom.server.network.packet.server.play.ParticlePacket;
 import net.minestom.server.entity.Player;
 import net.minestom.server.entity.PlayerHand;
@@ -223,6 +224,7 @@ final class Gameplay implements AutoCloseable {
         if (old!=null) { old.close();vanished.remove(profile.id());refreshAll(); }
         users.get(profile.id()).travel.arrive();
         extensions.each(ext -> ext.join(player));
+        extensions.emit(EventType.JOIN,player,Set.of());
         community.announce(player,users.get(profile.id()),true);
         player.refreshCommands();
     }
@@ -390,6 +392,7 @@ final class Gameplay implements AutoCloseable {
         vanished.clear();
         global.clear();
         network.close();
+        extensions.emit(EventType.STOPPING,null,Set.of());
         extensions.close();
         community.close();
     }
@@ -578,6 +581,7 @@ final class Gameplay implements AutoCloseable {
             travel.close();
             scene.forget(player,this);
             view.clearBoard();
+            extensions.emit(EventType.LEAVE,player,Set.of());
             extensions.each(ext -> ext.leave(player));
             community.leave(player);
             panel.dispose();
