@@ -13,7 +13,7 @@ import assert from 'node:assert/strict';
 
 const str={type:'string'};
 const {values:o}=parseArgs({options:{seconds:str,warmup:str,view:str,gc:str,map:str,spawn:str,
-  fixture:str,dynamic:{type:'boolean'},soak:{type:'boolean'},bare:{type:'boolean'}}});
+  fixture:str,strict:{type:'boolean'},profile:{type:'boolean'},dynamic:{type:'boolean'},soak:{type:'boolean'},bare:{type:'boolean'}}});
 const number=(arg,def,min,max)=>{
   const n=Number(arg??def);
   assert(Number.isInteger(n)&&n>=min&&n<=max,'expected '+min+'..'+max);
@@ -28,6 +28,7 @@ assert(['A','B','C'].includes(gc));
 const flags=['-XX:ActiveProcessorCount=4','-Xms64m',gc==='A'?'-Xmx160m':'-Xmx192m',
   gc==='C'?'-XX:+UseG1GC':'-XX:+UseSerialGC','-XX:TieredStopAtLevel=1','-XX:CICompilerCount=2','-Xss512k',
   '-Xlog:gc:file=gc.log:uptimemillis,level,tags:filecount=0'];
+if(o.profile) flags.push('-XX:StartFlightRecording=settings=profile,filename=server.jfr,maxsize=96m,dumponexit=true');
 const env=sandbox(),{path,read,write,cli,cwd}=env;
 console.log(cwd);
 const begin=performance.now();
@@ -108,7 +109,7 @@ write('configs/network.yml','config-version: 1\nport: '+port+'\n');
 write('configs/performance.yml',read('configs/performance.yml').replace('chunk-view-distance: 3','chunk-view-distance: '+view));
 const world=cli('--world-apply','test');
 assert.match(world,/WORLD OK .*npc=25 holograms=20 menus=5/);
-const meta={dynamic:!!o.dynamic,version:'0.17.0',jarSHA256:sha(jar),clientSHA256:sha(client),
+const meta={profile:!!o.profile,dynamic:!!o.dynamic,version:'0.18.0',jarSHA256:sha(jar),clientSHA256:sha(client),
   start:new Date().toISOString(),platform:process.platform,kernel:os.release(),cpu:os.cpus()[0]?.model,
   availableProcessors:os.availableParallelism(),totalMemory:os.totalmem(),gc,view,seconds,warmup,flags,
   java:execFileSync(java,['--version'],{encoding:'utf8'}).split(/\r?\n/)[0],auth:'local loopback',protocol:'1.21.11',
@@ -245,6 +246,8 @@ try {
   save();
   if(meta.complete) {
     const report=await summarize(cwd);
-    console.log('PASS workload',report.steady.memory,report.steady.tick);
+    console.log('Workload complete',report.steady.memory,report.steady.tick);
+    console.log('Local budget',report.localBudget,'Caveats',report.notes);
+    if(o.strict && !report.localBudget.passed) process.exitCode=1;
   }
 }

@@ -6,15 +6,15 @@
 
 | 当前版本 | 大厅运行环境 | 直连测试客户端 | 默认监听 | 人数上限 |
 | --- | --- | --- | --- | --- |
-| 0.17.0 Dev | Java 25 | Java 版 1.21.11 | `127.0.0.1:25566` | 50 人 |
+| 0.18.0 Dev | Java 25 | Java 版 1.21.11 | `127.0.0.1:25566` | 50 人 |
 
 FanCraftLobby 基于 Minestom，是独立运行的服务端。**不要把大厅 JAR 放进 Paper 的 plugins 目录。** 只想先看看效果的话，一份大厅 JAR 就能在本机启动，无需代理、外部数据库或自备地图。
 
-**0.17.0 新增**　开服前用 `--doctor` 找出目录、扩展和代理配置问题，升级前用 `--plan` 查看缺项。运行中可备份 SQLite、只发布变化的配置，或切回上一版。旧 Leaf 大厅可以先生成迁移草稿。扩展开发者可以直接编译包内的 Java 25 示例。
+**0.18.0 Dev**　个人全息牌按玩家错开刷新。服主可在控制台输入 `fcl timings` 查看最近 1,200 刻的 P99 和超时次数。开发包附带[重复压测、长刻排查与日志核验教程](wiki/performance.md)。
 
-[升级与数据库恢复](wiki/operations.md) · [Leaf 配置迁移](wiki/leaf.md) · [扩展 SDK](wiki/sdk.md) · [本版验收记录](docs/36-核心扩展与运维.md)
+[升级与数据库恢复](wiki/operations.md) · [Leaf 配置迁移](wiki/leaf.md) · [扩展 SDK](wiki/sdk.md) · [本版验收记录](docs/37-性能优化与发布验收.md)
 
-大厅原生支持 1.21.11。通过 ViaVersion 和 ViaBackwards 已验证 6 个客户端版本进厅并打开选服菜单，包括 26.1。Fabric 桥另有 [25 个服务端版本的实测记录](docs/results/fabric-0.17.0.json)。[查看验证范围与限制](docs/35-群组服与跨服.md)。
+大厅原生支持 1.21.11。通过 ViaVersion 和 ViaBackwards 已验证 6 个客户端版本进厅并打开选服菜单，包括 26.1。Fabric 桥另有 [25 个服务端版本的实测记录](docs/results/fabric-0.18.0.json)。[查看验证范围与限制](docs/35-群组服与跨服.md)。
 
 从旧版升级时先备份并停服，换用同版本组件，再运行 `--init` 补齐配置。既有 YAML 会保留。区域、跳板、二段跳和装饰实体导入默认关闭。旧命令如占用 `/warp` 或 `/fly` 等名称，请先按 [Wiki](wiki/travel.md) 消除冲突。
 
@@ -32,9 +32,9 @@ Paper 兼容性及安装方式见 [Paper 入门](https://docs.papermc.io/paper/g
 
 ### 50 人需要多少内存？
 
-[0.17.0 两轮本机实测](docs/36-核心扩展与运维.md#50-人动态场景)均使用 50 个协议客户端，满载各约 60 秒。**大厅全程工作集最高 167.77 MiB，平均 TPS 分别为 19.996 和 19.997**。两轮单刻耗时 P99 上界分别是 44.5 和 42.1 ms，均超过项目 40 ms 目标。同机 v0.16.0 对照为 37.4 ms，长刻原因尚未定位。场景包括 25 个 NPC、20 块动态全息牌、5 套菜单、计分板、Tab、称号、100 个区域、常驻动态 BossBar、聊天和轮播公告。
+[0.18.0 两轮本机实测](docs/37-性能优化与发布验收.md)使用 50 个协议客户端，每轮满载 60 秒。**P99 刻耗时上界分别为 4.5 和 7.4 ms，均低于 40 ms 目标**。两轮平均 TPS 均为 20，整个测试过程采样到的大厅工作集最高 167.56 MiB。另一次[持续满载 180 秒的测试](docs/results/performance-0.18.0-180s.json)记录到 P99 上界 5.7 ms，全程峰值 168.46 MiB。相同地图下旧版复测为 20.2 ms，未复现早期 42～44 ms 的长尾。场景包括 25 个 NPC、20 块动态全息牌、5 套菜单、计分板、Tab、称号、100 个区域、常驻动态 BossBar、聊天和轮播公告。
 
-测试使用 Windows、Java 25、替代地图、区块视距 3 和 `-Xmx160m`。数字只统计大厅进程，不含代理、子服与客户端。没有同条件 Paper 对照数据，无法据此给出节省比例。400 MB 是项目目标，部署前请用实际地图在目标主机复测。[如何复测](wiki/operations.md)
+测试使用 Windows、Java 25、替代地图、区块视距 3 和 `-Xmx160m`。数字只统计大厅进程，不含代理、子服与客户端。没有同条件 Paper 对照数据，无法据此给出节省比例。400 MB 是项目目标，部署前请用实际地图在目标主机复测。[如何复测](wiki/performance.md)
 
 ## 第一次开服
 
@@ -42,35 +42,35 @@ Paper 兼容性及安装方式见 [Paper 入门](https://docs.papermc.io/paper/g
 
 先运行 `java -version` 确认是 Java 25。下面两种方式任选其一。
 
-- **已有开发包**　解压 `FanCraftLobby-0.17.0-dev.zip`，进入解压后的 `lobby/`。从 [GitHub Releases](https://github.com/fanlepian1/FanCraftLobby/releases) 获取时先核对版本，旧预发布包不包含全部新功能。
+- **已有开发包**　解压 `FanCraftLobby-0.18.0-dev.zip`，进入解压后的 `lobby/`。从 [GitHub Releases](https://github.com/fanlepian1/FanCraftLobby/releases) 获取时先核对版本，旧预发布包不包含全部新功能。
 - **要运行仓库当前版本**　如果 Releases 没有对应版本，下载[源码 ZIP](https://github.com/fanlepian1/FanCraftLobby/archive/refs/heads/main.zip) 并解压。在包含 `gradlew` 的目录中，用 JDK 25、curl 和 Node.js 24 构建。首次构建要联网，无需单独安装 Gradle。
 
 Linux / macOS
 
 ```sh
 sh gradlew check assemble stage
-node works/features/release.mjs --v17
+node works/features/release.mjs --v18
 ```
 
 Windows PowerShell
 
 ```powershell
 .\gradlew.bat check assemble stage
-node works/features/release.mjs --v17
+node works/features/release.mjs --v18
 ```
 
-开发包生成在 `build/distributions/`。解压到独立的运行目录，**不要在源码的 lobby/ 里开服**。只需大厅核心时，执行完 Gradle 命令就可以直接把 `build/distributions/FanCraftLobby-0.17.0.jar` 复制到空目录，跳过 Node.js 打包。
+开发包生成在 `build/distributions/`。解压到独立的运行目录，**不要在源码的 lobby/ 里开服**。只需大厅核心时，执行完 Gradle 命令就可以直接把 `build/distributions/FanCraftLobby-0.18.0.jar` 复制到空目录，跳过 Node.js 打包。
 
 ### 2. 在本机启动
 
-打开终端，进入能看到 `FanCraftLobby-0.17.0.jar` 的目录。后续命令都从这个目录执行。
+打开终端，进入能看到 `FanCraftLobby-0.18.0.jar` 的目录。后续命令都从这个目录执行。
 
 ```sh
-java -jar FanCraftLobby-0.17.0.jar --init
-java -jar FanCraftLobby-0.17.0.jar --check
-java -jar FanCraftLobby-0.17.0.jar --doctor --local
-java -jar FanCraftLobby-0.17.0.jar --world-check
-java -jar FanCraftLobby-0.17.0.jar --local
+java -jar FanCraftLobby-0.18.0.jar --init
+java -jar FanCraftLobby-0.18.0.jar --check
+java -jar FanCraftLobby-0.18.0.jar --doctor --local
+java -jar FanCraftLobby-0.18.0.jar --world-check
+java -jar FanCraftLobby-0.18.0.jar --local
 ```
 
 依次生成缺失配置、检查配置引用、检查地图、启动本机大厅。前三步应看到 `CONFIG OK` 或 `WORLD OK`。最后等控制台出现 `READY FanCraftLobby` 和 `auth=LOCAL-TEST`。

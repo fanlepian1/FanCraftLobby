@@ -18,6 +18,21 @@ export function parseSample(line){
   }
   return metrics;
 }
+export function validateSample(m) {
+    const mem=bytes(m),entries=[];
+    assert(Number.isFinite(mem) && mem>0 && Number.isFinite(m.windowNanos) && m.windowNanos>0);
+    assert(Number.isSafeInteger(m.ticks) && m.ticks>=0 && Number.isFinite(m.totalMs) && m.totalMs>=0
+      && Number.isFinite(m.maxMs) && m.maxMs>=0,'invalid tick metrics');
+    assert(typeof m.histogram==='string' && /^(?:\d{1,4}:\d+,)*$/.test(m.histogram),'invalid histogram');
+    let accounted=0;
+    for(const [,slot,n] of m.histogram.matchAll(/(\d+):(\d+),/g)){
+      assert(+slot<=1000 && Number.isSafeInteger(+n) && +n>0);
+      entries.push([+slot,+n]);
+      accounted+=+n;
+    }
+    assert.equal(accounted,m.ticks,'missing tick counts');
+    return entries;
+}
 export class Window {
   values=[];
   buckets=Array(1001).fill(0);
@@ -28,7 +43,7 @@ export class Window {
   constructor(first){this.first=first}
   add(row) {
     const m=row.metrics,mem=bytes(m);
-    assert(mem>0 && Number.isFinite(m.windowNanos) && m.windowNanos>0);
+    const entries=validateSample(m);
     const seconds=m.windowNanos/1e9;
     this.longest=Math.max(this.longest,seconds);
     this.total+=seconds;
@@ -39,13 +54,7 @@ export class Window {
     this.ticks+=m.ticks;
     this.ms+=m.totalMs;
     this.max=Math.max(this.max,m.maxMs);
-    let accounted=0;
-    for(const [,slot,n] of m.histogram.matchAll(/(\d+):(\d+),/g)){
-      assert(+slot<=1000);
-      this.buckets[+slot]+=+n;
-      accounted+=+n;
-    }
-    assert.equal(accounted,m.ticks,'missing tick counts');
+    for(const [slot,n] of entries) this.buckets[slot]+=n;
     for(const threshold of this.limits) {
       if(mem>threshold.limit) {
         threshold.current+=seconds;
@@ -54,14 +63,20 @@ export class Window {
       } else threshold.current=0;
     }
     for(const key of ['heapBytes','committedBytes','metaBytes','directBytes','threads','queue','entities',
-                      'chunks','pending','pressure','online','samplePeakBytes','menus','scenePins','listeners'])
+                      'chunks','pending','pressure','online','samplePeakBytes','menus','scenePins','listeners',
+                      'npcInputMaxMs','hologramMaxMs','displayMaxMs','secondMaxMs'])
       if(Number.isFinite(m[key])) this.peak[key]=Math.max(this.peak[key]??0,m[key]);
   }
   summary(){
     const sorted=this.values.sort((a,b)=>a-b);
     const ms=this.total*1000;
-    let rank=Math.ceil(this.ticks*.99);
-    const bucket=this.buckets.findIndex(count=>(rank-=count)<=0);
+    const upper=p=>{
+      if(!this.ticks) return null;
+      let rank=Math.ceil(this.ticks*p);
+      const bucket=this.buckets.findIndex(count=>(rank-=count)<=0);
+      return bucket===1000?Math.ceil(this.max*1000)/1000:bucket/10;
+    };
+    const above=ms=>this.buckets.slice(ms*10+1).reduce((sum,n)=>sum+n,0);
     const delta={};
     for(const key of ['gcCount','gcMs','regionVisits','transfers','launches','travelDenied','chats','chatBlocked','notices','noticeQueued','noticeDropped','holoUpdates','boardChanges','tabRows','tabHeaders','npcTurns','npcFrames','npcMoves','npcEvents','clicks','opens','npcClicks','hotbarUses','unloaded','actionsOk','denied','cancelled','failed','extErrors','rescues'])
       if(Number.isFinite(this.last.metrics[key])) delta[key]=this.last.metrics[key]-this.first.metrics[key];
@@ -77,8 +92,30 @@ export class Window {
         maxMiB:round(sorted.at(-1)/MiB),lastMiB:round(bytes(this.last.metrics)/MiB),
         above:this.limits.map(t=>({bytes:t.limit,estimatedSeconds:round(t.total),longestSeconds:round(t.longest)}))},
       tick:{count:this.ticks,tps:round(this.ticks/this.total),meanMs:this.ticks?round(this.ms/this.ticks):null,
-        p99UpperMs:this.ticks?bucket===1000?Math.ceil(this.max*1000)/1000:bucket/10:null,maxMs:round(this.max)}};
+        p95UpperMs:upper(.95),p99UpperMs:upper(.99),maxMs:round(this.max),over40:above(40),over50:above(50)}};
   }
+}
+
+// The loopback harness cannot certify a production Velocity deployment.
+const environment=new Set(['short run <30min','soak <24h','not Debian','substitute map','offline clients']);
+export function evaluate(report) {
+  const {meta,steady,cooldown,notes}=report;
+  const tick=steady?.tick,end=cooldown?.last;
+  const issues=notes.filter(n=>!environment.has(n));
+  if(meta.profile || meta.flags?.some(f=>f.includes('StartFlightRecording'))) issues.push('profiling enabled');
+  if(meta.complete!==true || report.badSamples!==0 || report.peakPressure!==0 || !(report.gcWholeRun?.pauses>0)
+    || !(steady?.seconds>=meta.seconds && meta.seconds>=20 && steady.longestInterval<=2 && steady.samples>0)
+    || steady.last?.online!==50 || steady.last?.boards!==50) issues.push('incomplete or unhealthy');
+  if(!end || ['online','pending','menus','boards','queue'].some(k=>end[k]!==0)
+    || end.entities!==105 || end.chunks!==9) issues.push('inspect residual resources after cooldown');
+  if(!(report.allStagesPeakMiB>0 && report.allStagesPeakMiB<=380 && steady?.memory?.maxMiB>0
+    && steady.memory.maxMiB<=report.allStagesPeakMiB)) issues.push('all-stage memory budget');
+  if(!(tick?.count>0 && tick.tps>=19 && tick.meanMs>0 && tick.meanMs<=10
+    && tick.p99UpperMs>0 && tick.p99UpperMs<=40)) issues.push('tick budget');
+  const interactions=['clicks','npcClicks','hotbarUses'];
+  if(meta.dynamic) interactions.push('chats','notices','npcTurns','npcFrames','holoUpdates','boardChanges','tabRows');
+  for(const key of interactions) if(!(steady?.delta?.[key]>0)) issues.push('missing '+key);
+  return {passed:issues.length===0,issues:[...new Set(issues)]};
 }
 
 export async function summarize(dir) {
@@ -144,7 +181,9 @@ export async function summarize(dir) {
   if(meta.auth==='local loopback') notes.push('offline clients');
   if(peakPressure) notes.push('pressure degradation');
   if(steady.memory.above.some(t=>t.estimatedSeconds>0)) notes.push('memory excursion');
-  if(!steady.tick.count || steady.tick.p99UpperMs>40 || steady.tick.meanMs>10 || steady.tick.tps<19)
+  const raw=groups.get('steady');
+  if(peakBytes>380*MiB) notes.push('all-stage memory budget');
+  if(!steady.tick.count || steady.tick.p99UpperMs>40 || raw.ms>10*raw.ticks || raw.ticks<19*raw.total)
     notes.push('tick budget');
   if(!pauses.length) notes.push('no GC pauses recorded');
   if(['clicks','npcClicks','hotbarUses'].some(k=>!steady.delta[k])) notes.push('no interaction');
@@ -152,6 +191,7 @@ export async function summarize(dir) {
     minHostAvailableMiB:round(minFree/MiB),swapFirst,swapLast,
     gcWholeRun:{full,firstAfterMiB,lastAfterMiB,pauses:pauses.length,p99Ms:percentile(pauses,.99)??null,maxMs:pauses.at(-1)??null},
     ...windows};
+  report.localBudget=evaluate(report);
   writeFileSync(join(dir,'report.json'),JSON.stringify(report,null,2)+'\n');
   return report;
 }

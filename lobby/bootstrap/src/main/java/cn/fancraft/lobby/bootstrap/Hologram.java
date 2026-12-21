@@ -50,7 +50,7 @@ final class Hologram {
             super.updateOldViewer(player);
         }
         void show(Player player,Object value) {
-            if (!getViewers().contains(player) || Objects.equals(value,sent.get(player))) return;
+            if (Objects.equals(value,sent.get(player)) || !getViewers().contains(player)) return;
             if (value==null) sent.remove(player);
             else sent.put(player,value);
             if (item) player.sendPacket(new EntityMetaDataPacket(getEntityId(),Map.of(
@@ -138,12 +138,14 @@ final class Hologram {
                 if (i>=lines.size()) { row.show(p,null); continue; }
                 var line=lines.get(i);
                 if (now>=page.due[i]) {
-                    page.due[i]=line.frames().next(now);
+                    // Keep all rows for one observer in sync without making every observer due at once.
+                    long phase=cfg.personal()?user.view.offset(line.frames().interval()):0;
+                    long elapsed=Math.max(0,now-phase);
+                    page.due[i]=now<phase?phase:line.frames().next(elapsed)+phase;
                     Object content=null;
                     if (user.passes(line.guard())) {
                         if (row.item) content=Gameplay.stack(user.engine.item(line.item()));
-                        else if (cfg.personal()) content=user.view.render(line,now,
-                                Map.of("hologram_page",page.index+1,"hologram_pages",cfg.pages().size()),false);
+                        else if (cfg.personal()) content=user.view.label(line,elapsed,now,page.index+1,cfg.pages().size());
                         else content=shared.computeIfAbsent(line,key->key.frames().at(now).render(host::shared));
                     }
                     row.show(p,content);

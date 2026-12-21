@@ -8,14 +8,16 @@ import java.util.function.BiConsumer;
 public final class Variables {
     public record Key(String scope,String name) {
         public Key {
-            if (!Set.of("local","session","player","global","menu").contains(scope))
-                throw new IllegalArgumentException("只读或未知变量域 "+scope);
+            switch(scope) {
+                case "local","session","player","global","menu" -> {}
+                default -> throw new IllegalArgumentException("只读或未知变量域 "+scope);
+            }
             StoredValue.key(name);
         }
         public static Key parse(String path) {
-            var pieces=path.split("\\.",2);
-            if (pieces.length!=2) throw new IllegalArgumentException("变量需要 scope.name");
-            return new Key(pieces[0],pieces[1]);
+            int split=path.indexOf('.');
+            if (split<0) throw new IllegalArgumentException("变量需要 scope.name");
+            return new Key(path.substring(0,split),path.substring(split+1));
         }
     }
     private final Map<String,StoredValue> global,player;

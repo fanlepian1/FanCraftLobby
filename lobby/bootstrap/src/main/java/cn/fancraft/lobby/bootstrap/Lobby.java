@@ -126,7 +126,7 @@ final class Lobby implements AutoCloseable {
         }
         if (!safe && !local && System.getenv("FCL_CONTROL_URI")!=null)
             gameplay.network.start(() -> !ready || maintenance || !store.healthy());
-        CONTROL.info("READY FanCraftLobby 0.17.0 Dev id={} auth={} safe={} 127.0.0.1:{} protocol={} java={} startupMs={} {}",
+        CONTROL.info("READY FanCraftLobby 0.18.0 Dev id={} auth={} safe={} 127.0.0.1:{} protocol={} java={} startupMs={} {}",
                 boot.id(),local?"LOCAL-TEST":"VELOCITY",safe,boot.port(),MinecraftServer.PROTOCOL_VERSION,
                 Runtime.version(),(System.nanoTime()-start)/1_000_000,diagnostics());
     }
@@ -333,7 +333,8 @@ final class Lobby implements AutoCloseable {
             ctx.on(Arrived.class,e -> gameplay.welcome(e.player()));
         });
         modules.register(new ModuleSpec("monitor",Set.of(),Set.of(),false),ctx -> {
-            ctx.own("statistics",() -> { tickMillis=Double.NaN; tps=Double.NaN; });
+            ticks.reset();
+            ctx.own("statistics",() -> { ticks.reset(); tickMillis=Double.NaN; tps=Double.NaN; });
             if (!safe) {
                 var sampling=new java.util.concurrent.atomic.AtomicBoolean();
                 var pressure=gameplay.pressure;
@@ -429,9 +430,9 @@ final class Lobby implements AutoCloseable {
                 if (!safe && !e.isCancelled()) gameplay.held(e.getPlayer(),e.getNewSlot());
             });
             listen(ctx,InventoryCloseEvent.class,e -> gameplay.release(e.getPlayer(),e.getInventory()));
-            var screens=MinecraftServer.getSchedulerManager().scheduleTask(gameplay::displayPulse,TaskSchedule.tick(2),TaskSchedule.tick(2));
+            var screens=MinecraftServer.getSchedulerManager().scheduleTask(ticks.measure(TickWindow.Stage.DISPLAY,gameplay::displayPulse),TaskSchedule.tick(2),TaskSchedule.tick(2));
             ctx.own("displays",screens::cancel);
-            var task=MinecraftServer.getSchedulerManager().scheduleTask(gameplay::tick,TaskSchedule.seconds(1),TaskSchedule.seconds(1));
+            var task=MinecraftServer.getSchedulerManager().scheduleTask(ticks.measure(TickWindow.Stage.SECOND,gameplay::tick),TaskSchedule.seconds(1),TaskSchedule.seconds(1));
             ctx.own("task",task::cancel);
         });
         modules.register(new ModuleSpec("hotbar",Set.of("menu"),Set.of(),true),ctx -> {
@@ -453,7 +454,7 @@ final class Lobby implements AutoCloseable {
         modules.register(new ModuleSpec("npc",Set.of("menu"),Set.of(),true),ctx -> {
             ctx.own("scene",gameplay.scene::close);
             gameplay.scene.replace(hub,()->{});
-            var pulse=MinecraftServer.getSchedulerManager().scheduleTask(gameplay::pulse,TaskSchedule.tick(2),TaskSchedule.tick(2));
+            var pulse=MinecraftServer.getSchedulerManager().scheduleTask(ticks.measure(TickWindow.Stage.NPC_AND_INPUT,gameplay::pulse),TaskSchedule.tick(2),TaskSchedule.tick(2));
             ctx.own("pulse",pulse::cancel);
             listen(ctx,PlayerEntityInteractEvent.class,e -> {
                 Player p=e.getPlayer();
@@ -471,7 +472,7 @@ final class Lobby implements AutoCloseable {
             });
         });
         modules.register(new ModuleSpec("hologram",Set.of("npc"),Set.of(),true),ctx -> {
-            var task=MinecraftServer.getSchedulerManager().scheduleTask(gameplay::labels,TaskSchedule.tick(2),TaskSchedule.tick(2));
+            var task=MinecraftServer.getSchedulerManager().scheduleTask(ticks.measure(TickWindow.Stage.HOLOGRAM,gameplay::labels),TaskSchedule.tick(1),TaskSchedule.tick(2));
             ctx.own("task",task::cancel);
         });
     }
@@ -521,10 +522,12 @@ final class Lobby implements AutoCloseable {
         if (!safe && gameplay.pressure.level()>0) reasons.add("pressure");
         if (!safe && !local && System.getenv("FCL_CONTROL_URI")!=null && gameplay.network.generation()==null)
             reasons.add("control");
+        var summary=ticks.summary();
+        if (summary.overloaded()) reasons.add("p99");
         if (Double.isFinite(tps) && tps<19) reasons.add("tps");
         return "HEALTH "+(reasons.isEmpty()?"OK":"WARN")+" reasons="+reasons+" online="+sessions.online()+
                 "/"+boot.capacity()+" tps="+(Double.isFinite(tps)?tps:"n/a")+" residentMiB="+resident()+
-                " queue="+store.queued()+"/"+boot.queue()+" generation="+generation+" rejected="+rejected+" "+store.metrics();
+                " queue="+store.queued()+"/"+boot.queue()+" generation="+generation+" rejected="+rejected+" "+store.metrics()+" "+summary;
     }
     private static String resident() {
         long bytes=ProcessMetrics.residentBytes();
@@ -545,12 +548,13 @@ final class Lobby implements AutoCloseable {
     private Path exportDiagnostics() throws IOException {
         Path reports=Files.createDirectories(ConfigFiles.path(root,"logs/reports"));
         Path file=Files.createTempFile(reports,"diagnostics-",".txt");
-        var report=new StringBuilder("FanCraftLobby 0.17.0 Dev / API 0.17 / schema 1\n");
+        var report=new StringBuilder("FanCraftLobby 0.18.0 Dev / API 0.17 / schema 1\n");
         report.append("server=").append(boot.id()).append(" local=").append(local)
                 .append(" safe=").append(safe).append(" java=").append(Runtime.version())
                 .append(" protocol=").append(MinecraftServer.PROTOCOL_VERSION)
                 .append(" minestom=").append(net.minestom.server.Git.version()).append('\n');
         report.append(diagnostics()).append('\n');
+        report.append(ticks.phases()).append('\n');
         report.append(health()).append('\n').append(extensionInfo()).append('\n');
         report.append("lastRejection=").append(lastRejection).append(" rollback=").append(previous!=null).append('\n');
         if (!safe) try {
@@ -670,6 +674,7 @@ final class Lobby implements AutoCloseable {
             return;
         }
         switch (cmd) {
+            case "fcl timings" -> CONTROL.info("TIMINGS {} {}",ticks.summary(),ticks.phases());
             case "fcl health" -> CONTROL.info("{}",health());
             case "fcl extensions" -> CONTROL.info("{}",extensionInfo());
             case "fcl sample" -> CONTROL.info("SAMPLE {} {} {}",ticks.drain(),ProcessMetrics.extended(),diagnostics());
@@ -694,7 +699,7 @@ final class Lobby implements AutoCloseable {
                     var id=UUID.fromString(parts[2]);
                     CONTROL.info("PROFILE {}",store.lookup(id).orTimeout(3,TimeUnit.SECONDS).join());
                     AUDIT.info("actor=console op=profile-read result=ok");
-                } else CONTROL.info("stop | fcl health | fcl extensions | fcl db check/backup/list/verify | fcl announce <id> | fcl sample | fcl diagnostics | modules | module info/enable/disable/reload <id> | config check/diff/plan/repair/backup/migrate/restore <id> <scope> | reload [changed|rollback|scope] | maintenance on/off | profile <uuid>");
+                } else CONTROL.info("stop | fcl timings | fcl health | fcl extensions | fcl db check/backup/list/verify | fcl announce <id> | fcl sample | fcl diagnostics | modules | module info/enable/disable/reload <id> | config check/diff/plan/repair/backup/migrate/restore <id> <scope> | reload [changed|rollback|scope] | maintenance on/off | profile <uuid>");
             }
         }
     }

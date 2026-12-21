@@ -30,8 +30,8 @@ mkdirSync('proxy/plugins/viaversion');
 write('proxy/plugins/viaversion/config.yml','velocity-servers:\n  lobby: 774\n');
 for(const plugin of ['LP','ViaVersion-5.13.2','ViaBackwards-5.13.2'])
   copyFileSync(root+'/'+plugin+'.jar','proxy/plugins/'+plugin+'.jar');
-copyFileSync(dist+'/FanCraftVelocity-0.17.0.jar','proxy/plugins/FCL.jar');
-copyFileSync(dist+'/FanCraftLobby-0.17.0.jar','lobby/server.jar');
+copyFileSync(dist+'/FanCraftVelocity-0.18.0.jar','proxy/plugins/FCL.jar');
+copyFileSync(dist+'/FanCraftLobby-0.18.0.jar','lobby/server.jar');
 execFileSync('java',['-jar','server.jar','--init'],{cwd:'lobby'});
 write('lobby/configs/network.yml','config-version: 1\nport: '+ports.lobby+'\n');
 write('lobby/config.yml','config-version: 1\nserver-id: lobby\nmax-players: 50\n');

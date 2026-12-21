@@ -59,10 +59,14 @@ public final class Engine implements AutoCloseable {
     }
 
     /** 渲染不会触发动作、消耗冷却或增加统计。 */
-    public Component render(Template template) { return template.render(new Run("",false)::read); }
+    // Formatting a simple label must not construct an action queue, variable frame or future.
+    private java.util.function.Function<String,Object> reader(Template template) {
+        return template.needsRun()?new Run("",false)::read:actor::read;
+    }
+    public Component render(Template template) { return template.render(reader(template)); }
     public Component render(Template template,Map<String,Object> display) {
-        var run=new Run("",false);
-        return template.render(key->display.containsKey(key)?display.get(key):run.read(key));
+        var fallback=reader(template);
+        return template.render(key->display.containsKey(key)?display.get(key):fallback.apply(key));
     }
     public boolean matches(Program.Rule condition) {
         return matches(condition,null,null);

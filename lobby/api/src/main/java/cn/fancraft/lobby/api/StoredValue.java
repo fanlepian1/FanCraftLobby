@@ -20,8 +20,12 @@ public record StoredValue(Object value,long expiresAt) {
 
     public boolean expired(long now) { return expiresAt!=0 && now>=expiresAt; }
     public static String key(String name) {
-        if (name==null || !name.matches("[a-z][a-z0-9_]{0,47}"))
+        if (name==null || name.isEmpty() || name.length()>48) throw new IllegalArgumentException("无效变量名");
+        for (int i=0;i<name.length();i++) {
+            char ch=name.charAt(i);
+            if (ch>='a' && ch<='z' || i>0 && (ch=='_' || ch>='0' && ch<='9')) continue;
             throw new IllegalArgumentException("无效变量名");
+        }
         return name;
     }
 }

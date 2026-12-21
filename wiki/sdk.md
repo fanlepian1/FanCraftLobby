@@ -16,7 +16,7 @@ gradle -p sdk/template --offline clean build
 
 ```sh
 ./gradlew assemble
-./gradlew -p works/ops17/template --offline build "-PfclHost=$PWD/build/distributions/FanCraftLobby-0.17.0.jar"
+./gradlew -p works/ops17/template --offline build "-PfclHost=$PWD/build/distributions/FanCraftLobby-0.18.0.jar"
 ```
 
 Windows PowerShell 使用 `.\gradlew.bat`。将模板的 `build/libs/WelcomeStats-1.0.0.jar` 复制到单独测试大厅的 `extensions/`。在已初始化的测试目录内做以下操作。

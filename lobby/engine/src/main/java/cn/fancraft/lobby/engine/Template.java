@@ -18,6 +18,7 @@ public final class Template {
             "player_visits","player_playtime","server_online","server_max","server_tps","memory_used","menu_page","menu_pages","menu_search","rank_position","rank_name","rank_value","hologram_page","hologram_pages",
             "welcome","interactions","action_group","action_source","repeat_index","sneaking","on_ground","health","menu_open","player_mode","hand","world","x","y","z","player_city","network_online","network_ready","visibility");
     // MiniMessage gradients can produce distinct component objects on successive parses.
+    private final boolean needsRun;
     private final String source;
     private final Component base;
     private final Set<String> dependencies;
@@ -41,6 +42,11 @@ public final class Template {
             deps.add(token);
         }
         dependencies=Set.copyOf(deps);
+        needsRun=deps.stream().anyMatch(name->switch(name) {
+            case "action_source","action_group","repeat_index","chat_message","argument","interactions" -> true;
+            default -> name.startsWith("calc_") || name.startsWith("var_") ||
+                    name.startsWith("time_") || name.startsWith("date_");
+        });
         base=switch (mode) {
             case "legacy" -> LegacyComponentSerializer.legacyAmpersand().deserialize(source.replace('§','&'));
             case "plain" -> Component.text(source);
@@ -67,6 +73,7 @@ public final class Template {
         }
         throw new IllegalArgumentException("未知占位符 "+name);
     }
+    boolean needsRun() { return needsRun; }
     public Set<String> dependencies() { return dependencies; }
     @Override public boolean equals(Object other) {
         return other instanceof Template t && source.equals(t.source);

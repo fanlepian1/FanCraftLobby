@@ -211,12 +211,12 @@ final class NpcActor extends Entity {
                 nextFrame=now+style.interval()*1_000_000;
             }
         }
-        double limit=style.range();
+        double limit=style.range()*style.range();
         Pos origin=getPosition().add(0,getEyeHeight(),0);
         for (var it=views.entrySet().iterator();it.hasNext();) {
             var entry=it.next();
             var p=entry.getKey();
-            if (!getViewers().contains(p) || p.getPosition().distance(getPosition())>limit) {
+            if (!getViewers().contains(p) || p.getPosition().distanceSquared(getPosition())>limit) {
                 exit(host,p,entry.getValue(),now);
                 it.remove();
             }
@@ -224,14 +224,18 @@ final class NpcActor extends Entity {
         Pos closest=null;
         double best=limit;
         for (Player p:getViewers()) {
-            double distance=p.getPosition().distance(getPosition());
+            var pos=p.getPosition();
+            double distance=pos.distanceSquared(getPosition());
             if (distance>limit) continue;
             var user=host.current(p);
             if (user==null) continue;
+            if (style.look().equals("nearest") && distance<=best) {
+                closest=pos.add(0,p.getEyeHeight(),0);
+                best=distance;
+            }
+            if (!style.look().equals("viewer") && style.events().isEmpty()) continue;
             var v=views.computeIfAbsent(p,ignored->new View());
-            Pos eye=p.getPosition().add(0,p.getEyeHeight(),0);
-            if (style.look().equals("viewer")) turn(p,v,origin.withLookAt(eye),false);
-            if (style.look().equals("nearest") && distance<=best) {closest=eye;best=distance;}
+            if (style.look().equals("viewer")) turn(p,v,origin.withLookAt(pos.add(0,p.getEyeHeight(),0)),false);
             if (style.events().isEmpty()) continue;
             if (!allowed(p,user)) {v.inside=v.touch=v.gaze=false;continue;}
             if (!v.inside) {
@@ -241,10 +245,11 @@ final class NpcActor extends Entity {
                 v.stay=now+style.interval()*1_000_000;
             }
             if (now>=v.stay) {fire(user,"stay",now);v.stay=now+style.interval()*1_000_000;}
-            boolean touch=distance<.85;
+            boolean touch=distance<.85*.85;
             if (touch && !v.touch) fire(user,"touch",now);
             v.touch=touch;
             if (style.events().containsKey("gaze")) {
+                var eye=pos.add(0,p.getEyeHeight(),0);
                 boolean gaze=eye.distance(origin)>.01 && eye.direction().dot(eye.withLookAt(origin).direction())>.99 &&
                         p.hasLineOfSight(hitbox==null?this:hitbox);
                 if (gaze && !v.gaze) fire(user,"gaze",now);

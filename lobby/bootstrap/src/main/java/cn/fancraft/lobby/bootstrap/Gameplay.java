@@ -573,7 +573,7 @@ final class Gameplay implements AutoCloseable {
             return locale==null?"":locale.toString().toLowerCase(Locale.ROOT);
         }
         void save(String key,Object value) {
-            values.write(Variables.Key.parse("player."+key),"set",value,0,now());
+            values.write(new Variables.Key("player",key),"set",value,0,now());
         }
         void clearBar() { inbox.clear(); }
 
@@ -659,10 +659,10 @@ final class Gameplay implements AutoCloseable {
             return Boolean.TRUE.equals(extensions.invoke(provider,player,key,input,true));
         }
         Object preference(String key) {
-            return values.get(Variables.Key.parse("player."+key),now());
+            return values.get(new Variables.Key("player",key),now());
         }
         void preference(String key,boolean value) {
-            values.write(Variables.Key.parse("player."+key),"set",value,0,now());
+            values.write(new Variables.Key("player",key),"set",value,0,now());
         }
         boolean visible(Player target) {
             return target==player || !travel.hidden && canSee(target) && (visibility.equals("all") ||

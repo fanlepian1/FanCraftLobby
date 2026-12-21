@@ -46,6 +46,32 @@ class EngineTest {
         return new Engine(actor,new Variables(new HashMap<>(),Map.of(),(k,v)->{}),parse("actions:\n"+actions.indent(2)));
     }
 
+    @Test void renderSeparatesPlayerReadsFromActionStateAndDisplayOverrides() {
+        var e=engine("fcl:action/main: ['message:hello']");
+        var label=new Template("%player_name% %hologram_page% %ext_example%");
+        assertFalse(label.needsRun());
+        actor.input.put("ext_example","one");
+        assertEquals("Alex 2 one",TEXT.serialize(e.render(label,Map.of("hologram_page",2))));
+        actor.input.put("ext_example","two");
+        assertEquals("Sam 1 two",TEXT.serialize(e.render(label,Map.of("player_name","Sam","hologram_page",1))));
+        for(String key:List.of("time_HH","date_yyyy","var_global_x","argument","chat_message","interactions",
+                "action_source","action_group","repeat_index","calc_total"))
+            assertTrue(new Template("%"+key+"%").needsRun(),key);
+        actor.input.put("time_HH","wrong");
+        assertEquals("23 0",TEXT.serialize(e.render(new Template("%time_HH% %interactions%"))));
+        assertTrue(actor.effects.isEmpty());
+    }
+
+    @Test void keyGrammarKeepsBoundsAndScopeRules() {
+        var longest="a"+"0_".repeat(23)+"x";
+        for(String key:List.of(longest,"a","a_1"))
+            assertEquals(key,cn.fancraft.lobby.api.StoredValue.key(key));
+        for(String bad:List.of(longest+"x","","_a","9","A","a.b","é","a\n","a-"))
+            assertThrows(IllegalArgumentException.class,()->cn.fancraft.lobby.api.StoredValue.key(bad));
+        for(String bad:List.of("","user","player.","bogus.x","session.x.z",".a"))
+            assertThrows(IllegalArgumentException.class,()->Variables.Key.parse(bad));
+    }
+
     @Test void twoFormsProduceIdenticalOrderedEffects() {
         var e=engine("""
             fcl:action/main:

@@ -17,6 +17,11 @@ final class Displays {
     private final LobbyWorld world;
     private FeaturePlan plan;
     private String weather;
+    // These inputs are stable while a single player's labels are drawn under the gameplay lock.
+    private static final Set<String> LOCAL_TEXT=Set.of("player_name","player_uuid","player_group",
+            "player_groups","player_title","player_title_id","player_prefix","player_suffix","player_visits",
+            "server_online","server_max","player_version","player_first_join","player_last_join");
+    private int phase;
     private long start;
     private long now,nextNames,boardChanges,tabRows,headers;
     String diagnostics() { return " boardChanges="+boardChanges+" tabRows="+tabRows+" tabHeaders="+headers; }
@@ -87,7 +92,26 @@ final class Displays {
     private record Row(boolean listed,int order,Component name,boolean hat) {}
     private record Score(Component text,Sidebar.NumberFormat number) {}
     private record Source(String name,String provider) {}
+    static long offset(int phase,long interval) {
+        return phase%Math.clamp(interval/100,1,10)*100L;
+    }
     final class View {
+        private final int slot=Math.floorMod(phase++,10);
+        private final Map<Template,Component> text=new HashMap<>();
+        private long pulse=-1;
+        long offset(long interval) { return Displays.offset(slot,interval); }
+        Component label(Line line,long elapsed,long cycle,int page,int pages) {
+            var template=line.frames().at(elapsed);
+            if (line.rank()==null && LOCAL_TEXT.containsAll(template.dependencies())) {
+                if (pulse!=cycle) { pulse=cycle; text.clear(); }
+                var known=text.get(template);
+                if (known!=null) return known;
+                var value=user.render(template);
+                if (text.size()<64) text.put(template,value);
+                return value;
+            }
+            return render(line,elapsed,Map.of("hologram_page",page,"hologram_pages",pages),false);
+        }
         private final Player player;
         private final Gameplay.User user;
         private final Map<UUID,Row> rows=new HashMap<>();
@@ -112,6 +136,7 @@ final class Displays {
             revision++;
             dirty=true;
             rankings.clear();
+            text.clear();
         }
         Component render(Line line,long elapsed,Map<String,Object> extra,boolean right) {
             var template=right?line.right():line.frames().at(elapsed);

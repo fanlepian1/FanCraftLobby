@@ -4,7 +4,7 @@ import {resolve,join} from 'node:path';
 import {createServer} from 'node:net';
 import {setTimeout as sleep} from 'node:timers/promises';
 import assert from 'node:assert/strict';
-const release='0.17.0';
+const release='0.18.0';
 const dist=resolve('build/distributions'),jar=dist+'/FanCraftLobby-'+release+'.jar';
 mkdirSync('cache/ops17',{recursive:true});
 const cwd=mkdtempSync(resolve('cache/ops17/check-'));
@@ -76,6 +76,8 @@ try{
   client.send('1');
   await server.wait(/JOIN count=1/);
   await sleep(600);
+  await command('timings',/TIMINGS rollingTicks=[1-9]\d* p95Ms=.* p99Ms=.* over40=.* over50=.* npcInputMaxMs=.* hologramMaxMs=.* displayMaxMs=.* secondMaxMs=/);
+  await command('sample',/SAMPLE windowNanos=\d+ ticks=\d+ npcInputMaxMs=.* secondMaxMs=.* histogram=/);
   client.send('act 0 fcl ops health');
   await waitAudit(/op=health result=ok/);
   write(permissions,base);
