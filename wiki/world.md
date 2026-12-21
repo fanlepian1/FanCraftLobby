@@ -2,6 +2,8 @@
 
 # 导入大厅地图与设置保护
 
+**查默认配置**　[地图和出生点](reference.md#world) · [进厅状态和保护](reference.md#protection) · [时间和天气](reference.md#time) · [默认能看见谁](reference.md#visibility)
+
 ## 从 Paper 或 Leaf 迁移
 
 先保留原服，可在独立目录运行新大厅。导入的是已经建好的方块区块，旧插件的数据、NPC、菜单、出生点与玩家权限需要另行配置。建议继续在建筑服编辑地图，再导出副本。
@@ -12,21 +14,21 @@
 4. 在大厅运行目录逐条执行。预检成功才切换，并记下 `previous=` 后的备份 ID。
 
 ```sh
-java -jar FanCraftLobby-1.0.0.jar --world-check summer
-java -jar FanCraftLobby-1.0.0.jar --world-apply summer
-java -jar FanCraftLobby-1.0.0.jar --world-check
+java -jar FanCraftLobby-1.0.1.jar --world-check summer
+java -jar FanCraftLobby-1.0.1.jar --world-apply summer
+java -jar FanCraftLobby-1.0.1.jar --world-check
 ```
 
-5. 先用 `--local` 检查出生、`/spawn`、掉落救援、NPC 和全息位置，验收后再切回正式启动。出错时停服，执行 `java -jar FanCraftLobby-1.0.0.jar --world-rollback <备份ID>`。回退会恢复世界、NPC、全息和备份中已有的 travel、region、movement 配置。请另行保留原地图和装饰文件，并备份换图后做过的配置改动。
+5. 先用 `--local` 检查出生、`/spawn`、掉落救援、NPC 和全息位置，验收后再切回正式启动。出错时停服，执行 `java -jar FanCraftLobby-1.0.1.jar --world-rollback <备份ID>`。回退会恢复世界、NPC、全息和备份中已有的 travel、region、movement 配置。请另行保留原地图和装饰文件，并备份换图后做过的配置改动。
 
 大厅只读缓存副本，忽略 level.dat，不向来源写回。为 `cache/maps/` 预留至少一份区域文件的额外空间。详见 [换图与验收](../docs/26-第八阶段部署与验收.md)。
 
 ## 旧版锁链方块
 
-如果 `--world-check` 日志出现 `Unknown block minecraft:chain`，先检查地图是否仍含旧版锁链。1.0.0 发布包带有离线转换工具。在解压后的发布包根目录，用 JDK 25 运行下面的命令。把 `lobby-backup` 换成已停止写入的地图副本目录，里面应有 `region/`。目标目录 `lobby-fixed` 必须不存在，并且位于源目录外。
+如果 `--world-check` 日志出现 `Unknown block minecraft:chain`，先检查地图是否仍含旧版锁链。1.0.1 发布包带有离线转换工具。在解压后的发布包根目录，用 JDK 25 运行下面的命令。把 `lobby-backup` 换成已停止写入的地图副本目录，里面应有 `region/`。目标目录 `lobby-fixed` 必须不存在，并且位于源目录外。
 
 ```sh
-java -Xmx160m -cp lobby/FanCraftLobby-1.0.0.jar sdk/acceptance/UpgradeMap.java lobby-backup lobby-fixed
+java -Xmx160m -cp lobby/FanCraftLobby-1.0.1.jar sdk/acceptance/UpgradeMap.java lobby-backup lobby-fixed
 ```
 
 工具以只读方式打开源区域，把区块方块调色板里的 `minecraft:chain` 改为 `minecraft:iron_chain`。它保留方块属性，不会替换告示牌文字或物品名称。只输出 `region/*.mca`，不复制玩家数据、实体和插件。支持标准 GZIP、ZLIB 和无压缩区块，遇到不支持的压缩或外置区块会停止。转换失败时不要使用临时目录里的文件。该工具仅处理这项方块更名，其他版本问题需在对应版本的建筑服完成世界升级。

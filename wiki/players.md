@@ -2,6 +2,8 @@
 
 # 玩家、权限与聊天
 
+**查默认配置**　[管理员、权限组和称号](reference.md#permissions) · [默认能看见谁](reference.md#visibility) · [聊天、私聊和防刷屏](reference.md#chat)
+
 ## configs/permissions.yml
 
 下面是一份完整示例。先把示例 UUID 换成代理认证后的真实 UUID，或将 administrators 改成空列表。测试服的离线 UUID 不能当作正式身份。普通玩家默认可用「探索者」称号，赞助组继承普通组并解锁「星光」。

@@ -2,6 +2,8 @@
 
 # 开发第一个扩展
 
+**查默认配置**　[扩展描述文件](reference.md#descriptor) · [WelcomeStats 示例扩展](reference.md#sample) · [Greeter 旧接口示例](reference.md#greeter)
+
 发布包的 `sdk/template/` 是一个独立 Java 25 项目。示例 WelcomeStats 统计本次启动以来的进厅次数，提供 `/welcomestats` 和 `joins` 服务。下载源码时模板位于 `works/ops17/template/`。
 
 ## 1. 编译和试用
@@ -16,7 +18,7 @@ gradle -p sdk/template --offline clean build
 
 ```sh
 ./gradlew assemble
-./gradlew -p works/ops17/template --offline build "-PfclHost=$PWD/build/distributions/FanCraftLobby-1.0.0.jar"
+./gradlew -p works/ops17/template --offline build "-PfclHost=$PWD/build/distributions/FanCraftLobby-1.0.1.jar"
 ```
 
 Windows PowerShell 使用 `.\gradlew.bat`。将模板的 `build/libs/WelcomeStats-1.0.0.jar` 复制到单独测试大厅的 `extensions/`。在已初始化的测试目录内做以下操作。
@@ -26,6 +28,8 @@ Windows PowerShell 使用 `.\gradlew.bat`。将模板的 `build/libs/WelcomeStat
 3. 用 `--local` 启动，等到 `EXT WelcomeStats enabled`，在控制台执行 `fcl extensions`，确认能看到 `services=[joins]`。
 4. 玩家进入后输入 `/welcomestats`，首次应看到 1。重新进厅计数增加。重启后计数从零开始。
 5. 改动扩展自己的 `extensions/WelcomeStats/config.yml` 或 JAR 后请重启。卸载时先停服，移走 JAR 并移除信任项。自己的数据目录单独保留。
+
+试改扩展配置时，在 `extensions/WelcomeStats/config.yml` 中把 `message` 的值换成 `"今日大厅重启后进厅次数"`。重启再进厅，检查命令显示的新前缀。示例扩展有独立版本 1.0.0，大厅为 1.0.1。
 
 ## 2. 描述文件
 

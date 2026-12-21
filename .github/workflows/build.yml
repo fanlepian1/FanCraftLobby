@@ -1,0 +1,109 @@
+name: Test and build
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: '测试通过后发布新版本到 GitHub Releases（仅 main）'
+        type: boolean
+        default: false
+        required: false
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    outputs:
+      version: ${{ steps.meta.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '25'
+          cache: gradle
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+      - id: meta
+        name: Read project version
+        run: echo "version=$(node works/version.mjs)" >> "$GITHUB_OUTPUT"
+      - name: Test and assemble all modules
+        run: ./gradlew --no-daemon check assemble stage
+      - name: Test acceptance tooling and map importer
+        run: node --test works/acceptance/report.test.mjs works/release100/map.test.mjs
+      - name: Build SDK example and check lifecycle, permissions and recovery
+        env:
+          VERSION: ${{ steps.meta.outputs.version }}
+        run: |
+          ./gradlew --no-daemon -p works/ops17/template --offline clean build "-PfclHost=$PWD/build/distributions/FanCraftLobby-$VERSION.jar"
+          node works/ops17/verify.mjs
+      - name: Package and verify CLI, links, checksums and SDK
+        env:
+          VERSION: ${{ steps.meta.outputs.version }}
+        run: |
+          node works/features/release.mjs --current
+          node works/perf18/verify.mjs --current
+          mkdir out
+          cp "build/distributions/FanCraftLobby-$VERSION.jar" "build/distributions/FanCraftLobby-$VERSION.zip" build/distributions/SHA256SUMS.txt out/
+          if [[ -f "docs/releases/v$VERSION.md" ]]; then cp "docs/releases/v$VERSION.md" out/RELEASE.md; fi
+          cd out
+          sha256sum -c SHA256SUMS.txt
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: FanCraftLobby-${{ steps.meta.outputs.version }}
+          path: out/
+          if-no-files-found: error
+          retention-days: 14
+      - name: Upload JUnit results
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: junit
+          path: '**/build/test-results/test/TEST-*.xml'
+          if-no-files-found: warn
+          retention-days: 7
+
+  publish:
+    needs: build
+    if: github.event_name == 'workflow_dispatch' && inputs.publish && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    concurrency: release-${{ needs.build.outputs.version }}
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: FanCraftLobby-${{ needs.build.outputs.version }}
+          path: out
+      - name: Publish the verified build without replacing an existing tag
+        working-directory: out
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          VERSION: ${{ needs.build.outputs.version }}
+        run: |
+          set -euo pipefail
+          sha256sum -c SHA256SUMS.txt
+          tag="v$VERSION"
+          if gh release view "$tag" >/dev/null 2>&1 || gh api "repos/$GH_REPO/git/ref/tags/$tag" >/dev/null 2>&1; then
+            echo "::error::$tag already exists. Bump the version before publishing."
+            exit 1
+          fi
+          notes=(--generate-notes)
+          if [[ -f RELEASE.md ]]; then notes=(--notes-file RELEASE.md); fi
+          gh release create "$tag" --target "$GITHUB_SHA" --draft --title "FanCraftLobby $tag" "${notes[@]}" \
+            "FanCraftLobby-$VERSION.zip" "FanCraftLobby-$VERSION.jar" SHA256SUMS.txt
+          for file in "FanCraftLobby-$VERSION.zip" "FanCraftLobby-$VERSION.jar" SHA256SUMS.txt; do
+            actual=$(gh release view "$tag" --json assets --jq ".assets[] | select(.name==\"$file\") | .digest")
+            test "$actual" = "sha256:$(sha256sum "$file" | cut -d' ' -f1)"
+          done
+          gh release edit "$tag" --draft=false --latest

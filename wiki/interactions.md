@@ -2,6 +2,8 @@
 
 # 让 NPC、指南针和命令打开同一张菜单
 
+**查默认配置**　[共用动作、条件与变量](reference.md#engine) · [共用菜单动作和物品](reference.md#lobby) · [可点击的向导](reference.md#npc) · [箱子菜单和选服页](reference.md#menu) · [底部九格快捷栏](reference.md#hotbar) · [自定义玩家指令](reference.md#command)
+
 本例给默认大厅增加一张「旅行站」菜单。玩家可通过 NPC、快捷栏第三格或 `/travel` 打开，再进入原有选服页或切换计分板。**不需要接入代理就能测试打开菜单和切换计分板。** 真正转服时再配置 [Velocity](velocity.md)。
 
 先在控制台执行 `fcl config backup`。保留默认的 `modules/shared/engine.yml` 和 `modules/shared/lobby.yml`。以下五步是一组修改，写完再统一重载。

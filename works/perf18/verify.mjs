@@ -1,3 +1,4 @@
+import {version as projectVersion} from '../version.mjs';
 // Run after packaging. Check the exact binaries measured for this development build.
 import assert from 'node:assert/strict';
 import {execFileSync} from 'node:child_process';
@@ -5,8 +6,9 @@ import {createHash} from 'node:crypto';
 import {existsSync,mkdirSync,mkdtempSync,readFileSync,readdirSync} from 'node:fs';
 import {dirname,join,resolve} from 'node:path';
 
-const stable=process.argv.includes('--v100');
-const version=stable?'1.0.0':'0.18.0';
+const latest=process.argv.includes('--current');
+const stable=latest||process.argv.includes('--v100');
+const version=latest?projectVersion:stable?'1.0.0':'0.18.0';
 const zip=resolve('build/distributions/FanCraftLobby-'+version+(stable?'.zip':'-dev.zip'));
 mkdirSync('cache/perf18',{recursive:true});
 const cwd=mkdtempSync(resolve('cache/perf18/package-'));
@@ -37,7 +39,13 @@ for(const page of pages){
   }
 }
 const host='lobby/FanCraftLobby-'+version+'.jar';
-if(stable){
+if(latest){
+  assert.equal(sha(host),createHash('sha256').update(readFileSync('build/distributions/FanCraftLobby-'+version+'.jar')).digest('hex'));
+  assert(read('sdk/acceptance/setup.mjs').includes('FanCraftLobby-'+version+'.jar'));
+  assert(read('sdk/acceptance/run.mjs').includes("version:'"+version+"'"));
+  assert(read('README.md').includes('v'+version));
+  run('javac','-proc:none','-classpath',host,'-d','check-map','sdk/acceptance/UpgradeMap.java');
+}else if(stable){
   const data=JSON.parse(read('docs/results/debian-'+version+'.json'));
   assert.equal(sha(host),data.jarSHA256,'host changed since benchmark');
   assert.equal(sha('sdk/acceptance/load.jar'),data.clientSHA256,'load client changed');
@@ -56,12 +64,43 @@ if(stable){
   }
   run(process.execPath,'sdk/acceptance/gate.mjs',...reports.slice(0,2));
 }
-const fabric=JSON.parse(read('docs/results/fabric-'+version+'.json'));
-assert.equal(sha('fabric/mods/'+fabric.artifact),fabric.sha256);
-assert.equal(fabric.checks.length,25);
+if(!latest){
+  const fabric=JSON.parse(read('docs/results/fabric-'+version+'.json'));
+  assert.equal(sha('fabric/mods/'+fabric.artifact),fabric.sha256);
+  assert.equal(fabric.checks.length,25);
+}
 run(process.execPath,'--test','sdk/acceptance/report.test.mjs');
 run('javac','-proc:none','-classpath',host,'-d','check-sdk','sdk/template/src/main/java/example/WelcomeStats.java');
 for(const args of [['--init'],['--check'],['--doctor','--local'],['--world-check']]){
   execFileSync('java',['-jar',host.slice(6),...args],{cwd:join(cwd,'lobby'),windowsHide:true,timeout:120000});
 }
-console.log('PASS release ZIP,',entries.size,'checksums, links, benchmark fingerprints, SDK, CLI and local gate');
+if(latest){
+  const reference=read('wiki/reference.md').replaceAll('\r','');
+  const defaults=new Map();
+  for(const file of readdirSync(join(cwd,'lobby'),{recursive:true})){
+    const path=file.replaceAll('\\','/');
+    if(path.endsWith('.yml') && /^(config\.yml|configs\/|modules\/)/.test(path))
+      defaults.set(path,read('lobby/'+path));
+  }
+  assert.equal(defaults.size,27,'Update the list of generated lobby files');
+  for(const extension of ['FCL-GSit','FCL-IP2Region']){
+    const jar=join(cwd,'lobby/extensions/'+extension+'-'+version+'.jar');
+    const dir=join(cwd,extension);
+    mkdirSync(dir);
+    execFileSync('jar',['xf',jar,'config.yml'],{cwd:dir,windowsHide:true});
+    defaults.set('extensions/'+extension+'/config.yml',read(extension+'/config.yml'));
+  }
+  const template='sdk/template/src/main/resources/';
+  defaults.set('Velocity · plugins/fancraft/servers.yml',read('velocity/src/main/resources/servers.yml'));
+  defaults.set('SDK · '+template+'fclextension.yml',read(template+'fclextension.yml'));
+  defaults.set('extensions/WelcomeStats/config.yml',read(template+'config.yml'));
+  defaults.set('extensions/Greeter/config.yml',read('sdk/example/config.yml'));
+  const sections=reference.split('\n## ');
+  for(const [path,value] of defaults){
+    const section=sections.find(part=>part.includes('\n`'+path+'`'));
+    const example=section?.match(/```yaml\n([\s\S]*?)\n```/)?.[1];
+    assert.equal(example,value.replaceAll('\r','').trim(),'wiki/reference.md -> '+path);
+  }
+  console.log('PASS',defaults.size,'documented configuration files');
+}
+console.log('PASS release ZIP,',entries.size,'checksums, links, SDK, CLI and acceptance tests');

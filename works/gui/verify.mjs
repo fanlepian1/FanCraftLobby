@@ -4,7 +4,7 @@ import {resolve,join} from 'node:path';
 import {createServer} from 'node:net';
 import {setTimeout as sleep} from 'node:timers/promises';
 import assert from 'node:assert/strict';
-const release='1.0.0';
+const release='1.0.1';
 const dist=resolve('build/distributions'),jar=dist+'/FanCraftLobby-'+release+'.jar';
 mkdirSync('cache/gui',{recursive:true});
 const cwd=mkdtempSync(resolve('cache/gui/forms-'));
@@ -38,7 +38,7 @@ execFileSync('java',['-jar',jar,'--init'],{cwd});
 write('configs/network.yml','config-version: 1\nport: '+port+'\n');
 write('configs/security.yml',read('configs/security.yml').replace('[]','[MenuProbe]'));
 execFileSync('javac',['-proc:none','-cp',jar,'-d',path('classes'),'works/gui/MenuProbe.java']);
-write('classes/fclextension.yml','name: MenuProbe\nversion: 1.0.0\napi-version: "0.7"\nmain: fixture.MenuProbe\n');
+write('classes/fclextension.yml','name: MenuProbe\nversion: 1.0.1\napi-version: "0.7"\nmain: fixture.MenuProbe\n');
 execFileSync('jar',['cf',path('extensions/MenuProbe.jar'),'-C',path('classes'),'.']);
 write('configs/permissions.yml',read('configs/permissions.yml').replace('default-permissions: []','default-permissions: [fcl.gui.test]'));
 write('modules/hotbar/config.yml',read('modules/hotbar/config.yml')+`

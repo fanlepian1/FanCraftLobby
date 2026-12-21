@@ -4,8 +4,8 @@ version = "1.0.0"
 java { toolchain { languageVersion.set(JavaLanguageVersion.of(25)) } }
 
 // The host contains the API and its exact Minestom build. Never shade these classes.
-val host = file(providers.gradleProperty("fclHost").orElse("../../lobby/FanCraftLobby-1.0.0.jar").get())
-require(host.isFile) { "Set -PfclHost=/path/to/FanCraftLobby-1.0.0.jar" }
+val host = file(providers.gradleProperty("fclHost").orElse("../../lobby/FanCraftLobby-1.0.1.jar").get())
+require(host.isFile) { "Set -PfclHost=/path/to/FanCraftLobby-1.0.1.jar" }
 dependencies { compileOnly(files(host)) }
 tasks.compileJava { options.encoding = "UTF-8" }
 tasks.jar {

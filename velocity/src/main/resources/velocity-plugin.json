@@ -1,1 +1,1 @@
-{"id":"fancraft","name":"FanCraftVelocity","version":"1.0.0","main":"cn.fancraft.velocity.FanCraftVelocity","dependencies":[{"id":"viaversion","optional":true}],"authors":["FanCraft"]}
+{"id":"fancraft","name":"FanCraftVelocity","version":"1.0.1","main":"cn.fancraft.velocity.FanCraftVelocity","dependencies":[{"id":"viaversion","optional":true}],"authors":["FanCraft"]}

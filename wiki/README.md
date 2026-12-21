@@ -1,10 +1,28 @@
-# FanCraftLobby 服主配置 Wiki
+# FanCraftLobby 使用手册 · v1.0.1
 
-适用于 **1.0.0**。第一次使用先按 [README 开服](../README.md)，生成配置再对照本手册。所有大厅路径均从 **实际启动 JAR 的目录** 算起。压缩包中还有源码参考文件，修改它们不会改变运行中的大厅。
+[下载正式版](https://github.com/fanlepian1/FanCraftLobby/releases/tag/v1.0.1) · [开服指南](../README.md) · **[按文件名或字段查默认配置](reference.md)**
 
-## 第一次动手
+| 我需要 | 从这里开始 | 完成后可以验证 |
+| --- | --- | --- |
+| 开一个大厅 | [本机体验](../README.md#1-直接开服) → [地图](world.md) → [配置菜单](interactions.md) → [接入代理](velocity.md) | 登录大厅，点击向导打开菜单，经代理进入子服 |
+| 测性能 | [50 人测试](performance.md) → [排查和回退](operations.md) | 找到报告中的内存峰值、P99 和超标原因 |
+| 写一个扩展 | [编译 WelcomeStats](sdk.md) → [安装与信任](extensions.md) | 用 /welcomestats 查看进厅次数 |
+| 改服务端源码 | [模块、测试与 GitHub Actions](development.md) → [设计文档](../docs/README.md) | 编译自己的 ZIP 并检查完整性 |
 
-先改欢迎语熟悉发布流程。在大厅控制台输入 `fcl config backup`，记下返回的备份 ID。打开 `configs/messages.yml`，只改 `welcome` 的值，保留 `{name}` 和 `{visits}`。保存 UTF-8 后在控制台依次执行以下命令。
+## 先找对目录
+
+解压完整 ZIP 后，在 `lobby/` 打开终端。这里能看到大厅 JAR。首次执行 `java -jar FanCraftLobby-1.0.1.jar --init` 会生成 27 个 YAML 文件。以后提到的大厅路径都相对于这个启动目录。代理文件在 Velocity 的运行目录，官方扩展启用后才会在大厅的 `extensions/` 下生成自己的文件。
+
+## 第一次修改配置
+
+1. 先按开服指南用 `--local` 启动。看到 `READY` 后，用游戏客户端进一次大厅，再退出游戏，保持大厅运行。
+2. 在大厅控制台输入 `fcl config backup`，记下备份 ID。打开 `configs/messages.yml`，只替换原来的 `welcome` 那一行。花括号内的内容会自动换成玩家名和进厅次数。
+
+```yaml
+welcome: "你好 {name}！这是你第 {visits} 次来星空大厅。"
+```
+
+3. 保存为 UTF-8，在大厅控制台逐行输入以下命令。第一条检查格式，第二条列出变化。如果检查报错，先按报错里的文件名修正，再执行第三条。
 
 ```text
 fcl config check
@@ -12,11 +30,11 @@ fcl config diff
 fcl reload messages
 ```
 
-看到 `RELOAD OK` 后退出并重新进入大厅。使用默认欢迎动作时就会看到新消息。若没有变化，查看 [欢迎语排查](operations.md)。控制台命令不加斜杠，游戏内命令加 `/`。
+4. 看到 `RELOAD OK` 后重新进厅，默认设置下能看到带自己名字的问候。没变化时先检查是否改了正确的实例、是否启用了欢迎模块，再按[运维手册](operations.md)排查。控制台命令不加斜杠，游戏内命令加 `/`。
 
-已有群组服可先阅读 [Debian 与 MCSManager 开服](debian.md)，了解如何使用独立端口验证新大厅。
+## 下一步改什么
 
-## 按文件查配置
+[完整配置速查表](reference.md)收录大厅、代理、两个官方扩展和 SDK 示例的默认文件与生效方式。下面按任务列出配套教程。准备在面板开服可先读 [Debian 和 MCSManager 部署](debian.md)。
 
 | 要修改的内容 | 运行目录中的文件 | 说明 |
 | --- | --- | --- |

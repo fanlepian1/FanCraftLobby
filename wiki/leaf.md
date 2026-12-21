@@ -2,6 +2,8 @@
 
 # 从 Leaf 迁移已有大厅配置
 
+**查默认配置**　[地图和出生点](reference.md#world) · [可点击的向导](reference.md#npc) · [箱子菜单和选服页](reference.md#menu) · [步速、飞行、二段跳与跳板](reference.md#movement)
+
 此工具读取 Leaf 的 **plugins 目录副本**，在新大厅生成可核对的 YAML 片段。它不会执行旧命令、启动原插件或改动原目录。地图走独立的[只读导入流程](world.md)。
 
 1. 备份原服，复制所需插件的配置。新大厅目录请放在副本以外。停掉新大厅。
@@ -11,8 +13,8 @@
 5. 运行 `--check`、`--world-check`，然后用 `--local` 核对菜单、出生高度、可站立位置、跳板和碰撞。完成测试后再配置 Velocity。
 
 ```sh
-java -jar FanCraftLobby-1.0.0.jar --init
-java -jar FanCraftLobby-1.0.0.jar --leaf-import "/srv/leaf-copy/plugins"
+java -jar FanCraftLobby-1.0.1.jar --init
+java -jar FanCraftLobby-1.0.1.jar --leaf-import "/srv/leaf-copy/plugins"
 ```
 
 ## 当前可提取的结构

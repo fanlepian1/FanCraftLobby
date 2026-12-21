@@ -2,6 +2,8 @@
 
 # 基础配置
 
+**查默认配置**　[大厅身份和人数](reference.md#base) · [连接端口](reference.md#network) · [玩家能看多远](reference.md#performance) · [欢迎语和系统提示](reference.md#messages) · [可选模块](reference.md#modules) · [转发、指令冷却和扩展信任](reference.md#security) · [玩家数据和停服保存](reference.md#storage) · [日志详细程度](reference.md#logger)
+
 下面列出新目录执行 `--init` 后的默认值。想快速试改，只需修改已有文件里的值。`config.yml` 和 `configs/` 是两个不同位置。
 
 ## 端口、容量与内存

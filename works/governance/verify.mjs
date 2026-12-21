@@ -1,10 +1,11 @@
+import {version as projectVersion} from '../version.mjs';
 import {spawn,execFileSync} from 'node:child_process';
 import {mkdtempSync,mkdirSync,writeFileSync,readFileSync,appendFileSync,existsSync,copyFileSync,renameSync} from 'node:fs';
 import {resolve,join} from 'node:path';
 import {createServer} from 'node:net';
 import {setTimeout as sleep} from 'node:timers/promises';
 import assert from 'node:assert/strict';
-const release=process.argv.includes('--v100')?'1.0.0':process.argv.includes('--v18')?'0.18.0':process.argv.includes('--v17')?'0.17.0':process.argv.includes('--v16')?'0.16.0':process.argv.includes('--v15')?'0.15.0':process.argv.includes('--v14')?'0.14.0':process.argv.includes('--v13')?'0.13.0':process.argv.includes('--v12')?'0.12.0':process.argv.includes('--v11')?'0.11.0':process.argv.includes('--v101')?'0.10.1':process.argv.includes('--v10')?'0.10.0':process.argv.includes('--v09')?'0.9.0':process.argv.includes('--v08')?'0.8.0':'0.7.0';
+const release=process.argv.includes('--current')?projectVersion:process.argv.includes('--v100')?'1.0.0':process.argv.includes('--v18')?'0.18.0':process.argv.includes('--v17')?'0.17.0':process.argv.includes('--v16')?'0.16.0':process.argv.includes('--v15')?'0.15.0':process.argv.includes('--v14')?'0.14.0':process.argv.includes('--v13')?'0.13.0':process.argv.includes('--v12')?'0.12.0':process.argv.includes('--v11')?'0.11.0':process.argv.includes('--v101')?'0.10.1':process.argv.includes('--v10')?'0.10.0':process.argv.includes('--v09')?'0.9.0':process.argv.includes('--v08')?'0.8.0':'0.7.0';
 const dist=resolve('build/distributions'),jar=dist+'/FanCraftLobby-'+release+'.jar';
 mkdirSync('cache/governance',{recursive:true});
 const cwd=mkdtempSync(resolve('cache/governance/check-'));
@@ -113,7 +114,7 @@ try{
     const line=await stats();
     assert.match(line,new RegExp('sceneParts=3 sceneCreated='+(6+i)+' scenePins='+(i%2?1:2)+' '));
     assert.match(line,/ routes=2 /);
-    if(['0.9.0','0.10.0','0.10.1','0.11.0','0.12.0','0.13.0','0.14.0','0.15.0','0.16.0','0.17.0','0.18.0','1.0.0'].includes(release)) assert.match(line,/ npcTurns=0 npcEvents=0 npcMoves=0 npcFrames=0 /);
+    if(['0.9.0','0.10.0','0.10.1','0.11.0','0.12.0','0.13.0','0.14.0','0.15.0','0.16.0','0.17.0','0.18.0','1.0.0',projectVersion].includes(release)) assert.match(line,/ npcTurns=0 npcEvents=0 npcMoves=0 npcFrames=0 /);
     assert.match(line,/menus=1 .*listeners=3 entities=6 /);
   }
   write(npc,good);

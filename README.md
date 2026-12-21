@@ -1,126 +1,102 @@
 # FanCraftLobby
 
-**为 Minecraft Java 群组服准备的轻量主大厅。** 玩家在 Velocity 完成登录，进入大厅后可以点击 NPC、右键指南针或输入 `/servers` 选择子服。生存、红石、模组等玩法留在原来的 Paper 或 Fabric 子服。
+一个面向 Minecraft Java 群组服的独立主大厅，基于 Minestom。玩家在 Velocity 登录后进入大厅，点击 NPC 或右键指南针选择生存服、模组服等子服。建筑可以从已有的 Java 版世界导入。
 
-[开服步骤](#第一次开服) · [配置 Wiki](wiki/README.md) · [区域与传送](wiki/travel.md) · [聊天与公告](wiki/messages.md) · [Velocity 接入](wiki/velocity.md) · [迁移已有大厅](wiki/world.md) · [故障排查](wiki/operations.md)
+**[下载 v1.0.1](https://github.com/fanlepian1/FanCraftLobby/releases/tag/v1.0.1)**　·　[配置 Wiki](wiki/README.md)　·　[问题反馈](https://github.com/fanlepian1/FanCraftLobby/issues)　·　[全部 Releases](https://github.com/fanlepian1/FanCraftLobby/releases)
 
-| 当前版本 | 大厅运行环境 | 直连测试客户端 | 默认监听 | 人数上限 |
-| --- | --- | --- | --- | --- |
-| 1.0.0 | Java 25 | Java 版 1.21.11 | `127.0.0.1:25566` | 50 人 |
+| 大厅运行环境 | 原生客户端 | 默认地址 | 单大厅人数 |
+| --- | --- | --- | --- |
+| Java 25 | Java 版 1.21.11 | `127.0.0.1:25566` | 1～50 人 |
 
-FanCraftLobby 基于 Minestom，是独立运行的服务端。**不要把大厅 JAR 放进 Paper 的 plugins 目录。** 只想先看看效果的话，一份大厅 JAR 就能在本机启动，无需代理、外部数据库或自备地图。
+## 你想做什么？
 
-**1.0.0 正式版**　[下载发布包](https://github.com/fanlepian1/FanCraftLobby/releases/download/v1.0.0/FanCraftLobby-1.0.0.zip) · [校验文件](https://github.com/fanlepian1/FanCraftLobby/releases/download/v1.0.0/SHA256SUMS.txt) · [旧地图转换](wiki/world.md#旧版锁链方块) · [性能排查](wiki/performance.md)
+打开 [Releases 的 Assets 列表](https://github.com/fanlepian1/FanCraftLobby/releases/tag/v1.0.1)，按用途选择文件。
 
-[升级与数据库恢复](wiki/operations.md) · [Leaf 配置迁移](wiki/leaf.md) · [扩展 SDK](wiki/sdk.md) · [本版验收记录](docs/38-正式发布与部署验收.md)
-
-大厅原生支持 1.21.11。通过 ViaVersion 和 ViaBackwards 已验证 6 个客户端版本进厅并打开选服菜单，包括 26.1。Fabric 桥另有 [25 个服务端版本的实测记录](docs/results/fabric-1.0.0.json)。[查看验证范围与限制](docs/35-群组服与跨服.md)。
-
-从旧版升级时先备份并停服，换用同版本组件，再运行 `--init` 补齐配置。既有 YAML 会保留。区域、跳板、二段跳和装饰实体导入默认关闭。旧命令如占用 `/warp` 或 `/fly` 等名称，请先按 [Wiki](wiki/travel.md) 消除冲突。
-
-## 和 Paper 做大厅有什么区别？
-
-| 你关心的事 | FanCraftLobby | Paper |
+| 用途 | 下载什么 | 从哪里开始 |
 | --- | --- | --- |
-| 服主需要维护什么 | NPC、GUI、快捷栏、全息牌、计分板和 Tab 共用一套动作、条件和变量。一个选服动作可以同时绑到 NPC、物品和菜单 | 可以分别挑选 Bukkit、Spigot 或 Paper 插件，适合已有成熟插件组合的服主 |
-| 大厅地图 | 从建筑服导入只读 Anvil 副本，支持换图预检和配置回退。适合长期固定的展示地图 | 适合需要在服内持续建造、保存世界或运行生存玩法的场景 |
-| 内存与展示 | 面向小视距大厅，复用全息实体，只下发变化的展示内容。坐姿、地域查询可按需安装 | 支持更完整的游戏机制，实际开销取决于世界、模拟范围、插件与负载 |
-| 接入群组 | 配套 Velocity 插件、Paper 和 Fabric 状态桥，选服菜单可显示人数、状态和 TPS | 可自由选用代理插件、菜单插件与数据源 |
-| 迁移成本 | 需要把旧插件的 NPC、菜单和权限规则重新配置，不能直接加载 Bukkit 插件 | 依赖现有插件 API、原版机制或在线编辑地图时，继续用 Paper 更合适 |
+| 直接开服 | [完整 ZIP](https://github.com/fanlepian1/FanCraftLobby/releases/download/v1.0.1/FanCraftLobby-1.0.1.zip)，只体验大厅也可以下[核心 JAR](https://github.com/fanlepian1/FanCraftLobby/releases/download/v1.0.1/FanCraftLobby-1.0.1.jar) | [第一次启动](#1-直接开服) |
+| 测内存、延迟与稳定性 | 完整 ZIP 内的 `sdk/acceptance/`，保留原目录结构 | [性能复测](#2-性能测试) |
+| 写扩展 | 完整 ZIP 内的 `sdk/template/`、API JAR 和 `lobby/` | [扩展开发](#3-扩展开发) |
+| 修改或二次开发服务端 | Release 底部的 [Source code (zip)](https://github.com/fanlepian1/FanCraftLobby/archive/refs/tags/v1.0.1.zip) 或 [tar.gz](https://github.com/fanlepian1/FanCraftLobby/archive/refs/tags/v1.0.1.tar.gz) | [源码构建](#4-源码二次开发) |
 
-Paper 兼容性及安装方式见 [Paper 入门](https://docs.papermc.io/paper/getting-started/) 和 [插件管理](https://docs.papermc.io/paper/adding-plugins/)。
+`FanCraftLobby-1.0.1.zip` 内有可运行的 JAR。GitHub 的 Source code 压缩包需要自行编译。通过 [SHA256SUMS.txt](https://github.com/fanlepian1/FanCraftLobby/releases/download/v1.0.1/SHA256SUMS.txt) 可核对完整 ZIP 和核心 JAR。
 
-### 50 人需要多少内存？
+## 1. 直接开服
 
-在 Debian 13 上，50 个模拟客户端持续满载 30 分钟，**大厅进程 RSS 峰值 232.18 MiB，P99 刻耗时上界 4.7 ms，平均 TPS 20**。计入预热、重连、额外 GC 诊断和清场，全程峰值为 249.84 MiB，低于项目的 400 MB 目标。
+先在终端执行 `java -version` 确认使用 Java 25。无需安装 Gradle 或 Node.js。
 
-这次测试使用真实大厅的区块副本，配置了 25 个 NPC、20 块个人全息牌、5 套菜单、100 个区域、计分板、Tab、BossBar、聊天与公告。测量中 RSS 有增长，尚未完成 24 小时长测。
-
-测试视距为 3，堆上限 160 MiB。数字仅统计大厅进程，不含代理、子服和模拟客户端。同条件 Paper 或 Leaf 对照尚未完成。实际用量受建筑、视距和扩展影响，请在切流前复测。[完整验收记录](docs/38-正式发布与部署验收.md) · [如何复测](wiki/performance.md)
-
-## 第一次开服
-
-已有 Debian 群组服请先看 [MCSManager 并行部署与回退](wiki/debian.md)。
-
-### 1. 准备文件
-
-先运行 `java -version` 确认是 Java 25。下面两种方式任选其一。
-
-- **已有发布包**　解压 `FanCraftLobby-1.0.0.zip`，进入解压后的 `lobby/`。从 [GitHub Releases](https://github.com/fanlepian1/FanCraftLobby/releases) 获取时先核对版本，可按 [校验步骤](wiki/debian.md#准备新实例)检查下载文件。
-- **要运行仓库当前版本**　如果 Releases 没有对应版本，下载[源码 ZIP](https://github.com/fanlepian1/FanCraftLobby/archive/refs/heads/main.zip) 并解压。在包含 `gradlew` 的目录中，用 JDK 25、curl 和 Node.js 24 构建。首次构建要联网，无需单独安装 Gradle。
-
-Linux / macOS
+1. 将完整 ZIP 解压到独立目录，进入其中的 **`lobby/`**。只下载核心 JAR 的用户把它放进空目录，再进入该目录。
+2. 在能看到 `FanCraftLobby-1.0.1.jar` 的目录运行下面三条命令。它们依次生成配置、检查配置、启动本机体验模式。
 
 ```sh
-sh gradlew check assemble stage
-node works/features/release.mjs --v100
+java -jar FanCraftLobby-1.0.1.jar --init
+java -jar FanCraftLobby-1.0.1.jar --check
+java -jar FanCraftLobby-1.0.1.jar --local
 ```
 
-Windows PowerShell
+3. 等控制台出现 `READY`。用同机的 Java 版 1.21.11 直连 `127.0.0.1:25566`。右键指南针打开菜单，点击向导试试交互。输入 `/settings` 调整偏好。默认使用内置平台，不需要预先准备地图。
+4. 在控制台输入 `stop` 保存退出。下一次直接运行第三条命令。试改欢迎语可从 [Wiki 的第一个练习](wiki/README.md#第一次修改配置) 开始。
 
-```powershell
-.\gradlew.bat check assemble stage
-node works/features/release.mjs --v100
-```
+**正式开服**时让玩家连接 Velocity。先配置代理转发、节点令牌和后端，再去掉 `--local`。本机体验模式无法完成真实跨服登录。已有大厅请先在另一个端口试运行，保留原入口。
 
-发布包生成在 `build/distributions/`。解压到独立的运行目录，**不要在源码的 lobby/ 里开服**。只需大厅核心时，执行完 Gradle 命令就可以直接把 `build/distributions/FanCraftLobby-1.0.0.jar` 复制到空目录，跳过 Node.js 打包。
+| 要做的事 | 具体步骤 |
+| --- | --- |
+| 在面板部署，备份、升级和回退 | [Debian 与 MCSManager](wiki/debian.md) · [运维手册](wiki/operations.md) |
+| 迁移大厅和旧配置 | [地图与出生点](wiki/world.md) · [Leaf 迁移助手](wiki/leaf.md) |
+| 添加选服入口，改计分板或聊天 | [菜单、NPC 和物品](wiki/interactions.md) · [展示](wiki/display.md) · [聊天与公告](wiki/messages.md) |
+| 连接 Paper 和 Fabric 子服 | [Velocity 部署](wiki/velocity.md) · [服务器目录](wiki/network.md) |
+| 安装 GSit、IP2Region | [扩展配置](wiki/extensions.md) |
 
-### 2. 在本机启动
+## FanCraftLobby 与 Leaf 如何选择？
 
-打开终端，进入能看到 `FanCraftLobby-1.0.0.jar` 的目录。后续命令都从这个目录执行。
+[Leaf](https://github.com/Winds-Studio/Leaf) 是基于 Paper 的 Minecraft 服务端。两者都能承载大厅，区别在于需要保留哪些玩法、工具和插件。
+
+| 场景 | FanCraftLobby | Leaf |
+| --- | --- | --- |
+| 只负责迎接玩家、展示与选服 | 内置 NPC、菜单、快捷栏、全息、计分板、Tab、聊天和区域传送 | 可自行组合 Paper 生态的大厅插件 |
+| 建筑与世界 | 载入已建好的区块副本。建议在建筑服编辑后再导入 | 适合同时运行常规世界、建筑工具和原版玩法 |
+| 兼容已有插件 | 使用专用扩展 API。旧大厅的权限、NPC、菜单需要迁移和验证 | 已有 Bukkit/Paper 插件可按其支持版本继续使用 |
+| 运维取舍 | 大厅功能集中配置，附带 50 人复测工具，适合希望单独控制大厅资源的群组服 | 需要保留大量既有插件、原版机制或在线编辑地图时，迁移成本较低 |
+
+如果只需要替换群组的入口，原来的 Leaf、Paper 或 Fabric 子服可以保留。**不要将大厅核心 JAR 放进 Leaf 的 `plugins/`。**
+
+## 2. 性能测试
+
+[1.0.0 的 Debian 实测](docs/38-正式发布与部署验收.md)使用真实大厅地图副本、视距 3、最大堆 160 MiB，50 个模拟客户端连续交互 30 分钟。大厅进程满载 RSS 峰值为 **232.18 MiB**，P99 刻耗时上界 **4.7 ms**。含预热、重连、诊断和清场的全程峰值为 249.84 MiB。这个数字不含代理、子服和客户端。未完成同负载 Leaf 对照或 24 小时长测，不能据此推算节省比例或承诺其他环境的内存上限。
+
+用 JDK 25 和 Node.js 24，在**完整 ZIP 的解压根目录**执行。脚本会另起隔离实例，请避开生产高峰。
 
 ```sh
-java -jar FanCraftLobby-1.0.0.jar --init
-java -jar FanCraftLobby-1.0.0.jar --check
-java -jar FanCraftLobby-1.0.0.jar --doctor --local
-java -jar FanCraftLobby-1.0.0.jar --world-check
-java -jar FanCraftLobby-1.0.0.jar --local
+node sdk/acceptance/run.mjs --dynamic --seconds=60 --strict
 ```
 
-依次生成缺失配置、检查配置引用、检查地图、启动本机大厅。前三步应看到 `CONFIG OK` 或 `WORLD OK`。最后等控制台出现 `READY FanCraftLobby` 和 `auth=LOCAL-TEST`。
+打开输出目录里的 `report.json`，查看 `steady.tick`、`allStagesPeakMiB` 和 `localBudget`。线上排查可在大厅控制台执行 `fcl timings`。详见[更换地图、两轮对比与长测](wiki/performance.md)。也可在 [Actions 手动启动模拟测试](https://github.com/fanlepian1/FanCraftLobby/actions/workflows/performance.yml)。
 
-> **`--local` 只用于隔离测试。** 它跳过正版身份验证，使用 `data/local-test.db`。请勿将该端口映射到公网。正式玩家数据在 `data/fancraft.db`。
+## 3. 扩展开发
 
-### 3. 进服验收
+需要 JDK 25 和 Gradle 9。将完整 ZIP 解压，在根目录编译示例，保留相邻的 `lobby/` 目录供模板引用。
 
-用同一台电脑上的 Minecraft Java 1.21.11 直连 `127.0.0.1:25566`。默认出生在测试平台，没有导入地图也能验证以下功能。
+```sh
+gradle -p sdk/template --offline clean build
+```
 
-1. 右键指南针或点击大厅向导，确认主菜单打开。输入 `/servers` 查看选服页。本机模式没有跨服连接，暂时无法转服属于正常现象。
-2. 输入 `/profile` 查看档案，输入 `/settings` 关闭计分板，重新进服检查设置是否保留。
-3. 输入 `/channel` 查看频道。在控制台执行 `fcl announce guide`，确认收到指南。游戏内输入 `/language en_us` 后再发一次，检查英文版本。输入 `/language auto` 恢复跟随客户端。
-4. 输入 `/warps` 查看可用传送点。新服默认为空。按[区域与传送教程](wiki/travel.md)配置后，试用 `/tour west`、`/back` 和 `/spawn`。
-5. 在服务端控制台输入 `fcl diagnostics` 查看在线人数和模块状态。输入 `stop` 正常保存并退出。
+在 `sdk/template/build/libs/` 找到 WelcomeStats JAR。复制到测试大厅的 `extensions/`，按 [SDK 教程](wiki/sdk.md) 设置扩展信任名单与命令权限，启动后执行 `/welcomestats`。服务端版本为 1.0.1，扩展描述文件仍为 `fclextension.yml`，当前示例使用 API 0.17。
 
-## 第一次维护
+## 4. 源码二次开发
 
-下列命令在运行中的大厅控制台执行。游戏内只读入口见[管理权限](wiki/operations.md#状态审计和游戏内检查)。
+解压 Release 的 Source code，或克隆仓库并切换到 `v1.0.1`。准备 JDK 25、Node.js 24 和 curl。仓库自带 Gradle Wrapper，首次构建需要联网。在源码根目录执行，Windows 使用 `.\gradlew.bat` 替换 `./gradlew`。
 
-| 要做的事 | 顺序 |
-| --- | --- |
-| 确认运行状态 | `fcl health` 查看 TPS、驻留内存与写入队列，`fcl extensions` 检查扩展 |
-| 安全地修改配置 | 修改前 `fcl config backup`。保存后执行 `fcl config check`、`fcl config diff`。无需重启时执行 `fcl reload changed` |
-| 临时撤销刚发布的改动 | `fcl reload rollback` 只回退内存。随后修正磁盘文件，避免重启后又加载错误配置 |
-| 留一份玩家数据快照 | `fcl db backup` 后用 `fcl db verify <ID>` 核对。另存到独立存储，恢复前停服 |
-| 定位故障 | 看 `logs/warnings.log` 和 `logs/audit.log`，运行 `fcl diagnostics export` 生成报告。分享前检查隐私 |
+```sh
+./gradlew check assemble stage
+node --test works/acceptance/report.test.mjs works/release100/map.test.mjs
+node works/features/release.mjs --current
+node works/perf18/verify.mjs --current
+```
 
-## 从测试平台到自己的大厅
+输出位于 `build/distributions/`。把发布包解压到单独目录后运行，避免把实例数据写进源码树。详见[代码结构、测试与发布](wiki/development.md)和[设计文档](docs/README.md)。
 
-| 我要做什么 | 从哪里开始 |
-| --- | --- |
-| 改欢迎语、人数、端口或视距 | [基础配置](wiki/basics.md) |
-| 导入原大厅建筑，设置出生点、防掉落和时间 | [世界与保护](wiki/world.md) |
-| 设置多出生点、Warp、区域传送门、常驻 BossBar 和二段跳 | [大厅场景实战](wiki/travel.md) |
-| 让 NPC、指南针和菜单打开同一选服页 | [交互配置实战](wiki/interactions.md) |
-| 做全息排行榜、计分板和 Tab | [展示系统](wiki/display.md) |
-| 设置管理员、权限组、称号和玩家命令 | [玩家与权限](wiki/players.md) |
-| 在多个子服之间分配玩家、按协议选服、重载代理目录 | [群组服与跨服](wiki/network.md) |
-| 配置附近聊天、跨服频道、过滤词、私聊、翻译和定时公告 | [聊天与公告](wiki/messages.md) |
-| 接入 Velocity、Paper、Fabric，开放玩家入口 | [代理和子服部署](wiki/velocity.md) |
-| 从 Leaf 提取可迁移的配置字段 | [迁移步骤](wiki/leaf.md) |
-| 自己编写扩展、订阅事件和提供服务 | [SDK 示例与构建](wiki/sdk.md) |
-| 安装坐姿、地域查询或第三方扩展 | [扩展管理](wiki/extensions.md) |
-| 热重载、备份、回退、压测 | [日常运维](wiki/operations.md) |
+[测试与构建工作流](https://github.com/fanlepian1/FanCraftLobby/actions/workflows/build.yml)默认将结果放在运行页面的 **Artifacts**。仅在主分支手动运行并勾选 `publish` 时才会发布到 Releases。
 
-正式部署时，入口只开放 Velocity。大厅固定监听回环地址，建议让代理与大厅共用主机及网络命名空间。**先配置 modern 转发密钥和节点令牌，再去掉 `--local`**。子服桥提供状态数据，不能转换客户端协议。Fabric 桥支持多个版本，包括已验证的 26.x 版本，大厅客户端协议仍为 1.21.11。
+## 特别鸣谢
 
-[服主 Wiki](wiki/README.md) · [开发设计与各版本验收记录](docs/README.md) · [反馈问题](https://github.com/fanlepian1/FanCraftLobby/issues)
+感谢 [LeafMC](https://github.com/Winds-Studio/Leaf) 团队及贡献者维护 Leaf。我们最早在 Leaf 上运行大厅，积累的插件配置、地图迁移和开服经验帮助确定了 FanCraftLobby 的功能方向。也感谢 [Minestom](https://github.com/Minestom/Minestom) 提供服务端开发框架。

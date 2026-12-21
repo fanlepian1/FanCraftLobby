@@ -2,6 +2,8 @@
 
 # 全息文字、计分板与 Tab
 
+**查默认配置**　[空中悬浮文字](reference.md#hologram) · [屏幕右侧计分板](reference.md#scoreboard) · [按 Tab 看到的玩家列表](reference.md#tablist)
+
 下列示例均为完整文件，适合默认测试平台。可以分别试用。修改前保存原配置，修改后先运行 `fcl config check`。所有周期都建议从 1～2 秒起步，只有确实需要动画的行才加快刷新。
 
 ## modules/hologram/config.yml

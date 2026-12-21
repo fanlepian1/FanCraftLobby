@@ -20,7 +20,7 @@ test('offline conversion preserves properties and unrelated NBT, refuses existin
   const cwd=mkdtempSync(resolve('cache/release100/upgrade-'));
   t.after(()=>rmSync(cwd,{recursive:true,force:true}));
   mkdirSync(cwd+'/source/region',{recursive:true});
-  const jar=resolve('build/distributions/FanCraftLobby-1.0.0.jar');
+  const jar=resolve('build/distributions/FanCraftLobby-1.0.1.jar');
   execFileSync('javac',['-proc:none','-cp',jar,'-d',cwd,'works/acceptance/UpgradeMap.java']);
   const run=dest=>execFileSync('java',['-cp',jar+(process.platform==='win32'?';':':')+cwd,'UpgradeMap','source',dest],
     {cwd,encoding:'utf8',stdio:'pipe'});

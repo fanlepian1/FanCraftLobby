@@ -2,13 +2,15 @@
 
 # 可选扩展
 
+**查默认配置**　[GSit 坐姿与叠坐](reference.md#gsit) · [IP2Region 归属地](reference.md#ip2region) · [转发、指令冷却和扩展信任](reference.md#security)
+
 发布包的 `lobby/extensions/` 默认包含两个官方扩展。只用独立大厅 JAR 时，按需从同版本发布包复制。**先停服，再增加、升级或移出扩展 JAR**。每个扩展只保留一个版本，配置目录可以保留。大厅不能加载 Paper 插件或 Fabric 模组。
 
 启动大厅后检查扩展加载日志和 `fcl diagnostics`。每个扩展的数据放在自己的子目录。只运行 `--init` 时可能还没有生成扩展配置，先正常启动一次再 `stop`。
 
 ## 坐姿与骑乘
 
-`FCL-GSit-1.0.0.jar` 读取 `extensions/FCL-GSit/config.yml`。以下为完整示例，默认需要对方同意才能叠坐。
+`FCL-GSit-1.0.1.jar` 读取 `extensions/FCL-GSit/config.yml`。以下为完整示例，默认需要对方同意才能叠坐。
 
 ```yaml
 sit: true
@@ -29,13 +31,13 @@ request-seconds: 15
 
 - 前四项分别控制 `/sit`、`/lay`、`/crawl`、`/spin`。重复命令或按 Shift 退出。stairs 和 slabs 允许用楼梯、半砖作为座位。测试时主手不要拿有右键动作的大厅物品。
 - chairs 可改成 `[[9.5, 64, 8.5, 1, 90]]`，五个值按顺序是 X、Y、Z、座位高度偏移、水平朝向。请按实际方块调整。
-- ride 控制玩家叠坐。policy 可选 consent、allow、deny、direct。建议使用 consent，让对方用 `/ride accept` 或 `/ride reject` 回应。max-layers 包含底层玩家，允许 2～8。cooldown-ms 范围 0～30000。
+- ride 控制玩家叠坐。policy 可选 consent、allow、deny、direct。allow 和 direct 允许直接叠坐，deny 默认拒绝，玩家可以用 `/ride on` 自行打开。若希望所有人都禁用，请设 `ride: false`。建议使用 consent，让对方用 `/ride accept` 或 `/ride reject` 回应。max-layers 包含底层玩家，允许 2～8。cooldown-ms 范围 0～30000。
 
 - `require-permission: true` 时按动作分别授予 `fcl.gsit.sit`、`fcl.gsit.lay`、`fcl.gsit.crawl`、`fcl.gsit.spin`、`fcl.gsit.ride`。`empty-hand: true` 要求空手点座位。`request-seconds` 为同意请求的有效期，允许 3～60 秒。区域的 `pose` 和 `players` 规则也会影响姿态和叠坐。
 
 ## IP 地域查询
 
-`FCL-IP2Region-1.0.0.jar` 读取 `extensions/FCL-IP2Region/config.yml`。建议使用以下完整配置。
+`FCL-IP2Region-1.0.1.jar` 读取 `extensions/FCL-IP2Region/config.yml`。建议使用以下完整配置。
 
 ```yaml
 public-country: true

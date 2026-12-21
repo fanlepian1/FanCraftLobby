@@ -1,0 +1,51 @@
+name: 50-player benchmark
+on:
+  workflow_dispatch:
+    inputs:
+      seconds:
+        description: '满载时间（秒）'
+        required: true
+        type: choice
+        options: ['60', '180', '1800']
+        default: '60'
+      strict:
+        description: '超出本地性能预算时令任务失败'
+        type: boolean
+        default: false
+permissions:
+  contents: read
+
+jobs:
+  benchmark:
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '25'
+          cache: gradle
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+      - name: Build server and load client
+        run: ./gradlew --no-daemon assemble stage
+      - name: Exercise an isolated lobby with a generated world
+        env:
+          SECONDS_TO_RUN: ${{ inputs.seconds }}
+          STRICT: ${{ inputs.strict }}
+        run: |
+          options=()
+          if [[ "$STRICT" == true ]]; then options+=(--strict); fi
+          node works/acceptance/run.mjs --dynamic --seconds="$SECONDS_TO_RUN" "${options[@]}"
+      - name: Upload numeric reports only
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: performance-${{ github.run_id }}
+          path: cache/acceptance/trial-*/report.json
+          if-no-files-found: warn
+          retention-days: 14
