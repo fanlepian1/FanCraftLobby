@@ -4,7 +4,7 @@
 
 新服执行 `--init` 后，控制台输入 `fcl announce guide` 就能试发。默认没有自动轮播。两名玩家可以在同一大厅用 `/msg Alex 你好` 和 `/reply 收到` 测试私聊。
 
-**从 0.13 升级**　先按[运维指南](operations.md)备份，停服并替换同版本组件。执行 `java -jar FanCraftLobby-0.15.0.jar --init` 补齐文件。已有聊天配置会保留，请手动合入需要的新字段。检查自定义命令及别名是否占用下表命令或 `/announce`。基础欢迎语仍在 [configs/messages.yml](basics.md)，进出提示见[玩家与权限](players.md)。
+**从 0.13 升级**　先按[运维指南](operations.md)备份，停服并替换同版本组件。执行 `java -jar FanCraftLobby-0.16.0.jar --init` 补齐文件。已有聊天配置会保留，请手动合入需要的新字段。检查自定义命令及别名是否占用下表命令或 `/announce`。基础欢迎语仍在 [configs/messages.yml](basics.md)，进出提示见[玩家与权限](players.md)。
 
 ## 频道与私聊
 
@@ -57,14 +57,14 @@ feedback:
 ## 跨服频道
 
 1. 按 [Velocity 接入](velocity.md)搭好网络。在代理 `plugins/fancraft/servers.yml` 根级将 `chat-servers` 改为 `[lobby, survival, fabric]`，只列实际参与的节点 ID。`chat-filter: ["示例过滤词"]` 对整个跨服频道生效。
-2. 在 **Velocity 权限系统** 给允许收发的玩家授予 `fcl.chat.global`。大厅本地的授权不能代替这一步。协调重启代理。
+2. 在 **Velocity 权限系统** 给允许收发的玩家授予 `fcl.chat.global`。大厅本地的授权不能代替这一步。执行代理控制台 `fclnet check` 和 `fclnet reload`。
 3. 在大厅上述 `channels` 列表末尾追加一行，缩进与 near 一致。保留 `mode: local`。可以再加本地 `permission`，不能设置非零半径。
 
     `- {id: global, format: "<gold>[%chat_server%] %player_name% › %chat_message%"}`
 
 4. 大厅执行 `fcl reload chat`。大厅玩家用 `/global 你好` 单次发送，或 `/channel global` 切换。子服玩家用代理命令 `/fclglobal 收到`。普通子服聊天保持原样。用没有代理权限的第三个账号确认隔离。
 
-全局格式只允许 `%chat_server%`、`%chat_channel%`、`%player_name%`、`%player_uuid%`、`%chat_message%`。代理限制 256 字、间隔 1.5 秒、连续重复 10 秒。大厅的禁言、屏蔽、过滤和偏好只管大厅这一侧。`--local` 无法测试跨服。排查时先查节点 ID 与代理权限，再查大厅频道、`chat` 和 `global` 偏好以及两侧过滤词。
+全局格式只允许 `%chat_server%`、`%chat_channel%`、`%player_name%`、`%player_uuid%`、`%chat_message%`。代理限制 256 字、间隔 1.5 秒、连续重复 10 秒。玩家转服后会沿用最近一次大厅同步的禁言、隐身、屏蔽及偏好。全网过滤请配置代理的 `chat-filter`。跨服私聊与公告详见[跨服消息](network.md#跨服消息)。`--local` 无法测试跨服。排查时先查节点 ID 与代理权限，再查大厅频道、`chat` 和 `global` 偏好以及两侧过滤词。
 
 ## 轮播和定点公告
 

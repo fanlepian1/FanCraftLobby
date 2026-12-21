@@ -1,5 +1,5 @@
 {
-  "schemaVersion": 1, "id": "fancraft_bridge", "version": "0.15.0",
+  "schemaVersion": 1, "id": "fancraft_bridge", "version": "0.16.0",
   "name": "FanCraftBridge", "environment": "server",
   "entrypoints": {"server": ["cn.fancraft.fabric.FabricBridge"]},
   "depends": {

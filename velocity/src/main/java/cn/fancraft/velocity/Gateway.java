@@ -13,7 +13,7 @@ import static cn.fancraft.protocol.Wire.*;
 
 /** Loopback listener. Terminate WSS on the same machine for remote nodes. */
 final class Gateway extends WebSocketServer {
-    private final Catalog config;
+    private Catalog config;
     private final ProxyServer proxy;
     private final Logger log;
     private final Map<String,Peer> peers=new HashMap<>();
@@ -21,7 +21,7 @@ final class Gateway extends WebSocketServer {
     private final ArrayDeque<Receipt> receipts=new ArrayDeque<>();
     private static final class Peer {
         final WebSocket socket;
-        final Node node;
+        Node node;
         final UUID generation=UUID.randomUUID();
         long received,sent,seen=System.currentTimeMillis();
         Peer(WebSocket socket,Node node) { this.socket=socket; this.node=node; }
@@ -91,7 +91,25 @@ final class Gateway extends WebSocketServer {
         Peer p=peers.get(key);
         return current(p) && p.received>0 && p.generation.equals(generation) && fresh(p.seen,System.currentTimeMillis(),TTL);
     }
-    synchronized void chat(Relay relay) {
+    synchronized void reconfigure(Catalog next) {
+        for (var n:next.nodes().values()) {
+            var old=config.nodes().get(n.config.id());
+            if (old!=null) n.inherit(old);
+        }
+        config=next;
+        for (var peer:List.copyOf(peers.values())) {
+            String key=peer.node.config.id();
+            var n=next.nodes().get(key);
+            if (n==null || !n.canKeep(peer.node)) {
+                peers.remove(key);
+                peer.socket.close(1000);
+            } else {
+                peer.node=n;
+                if (peer.received>0 && n.role.equals("lobby")) send(peer,null);
+            }
+        }
+    }
+    synchronized void chat(Relay relay,java.util.function.Predicate<com.velocitypowered.api.proxy.Player> allowed) {
         long now=System.currentTimeMillis();
         for (var peer:List.copyOf(peers.values())) {
             String id=peer.node.config.id();
@@ -99,7 +117,7 @@ final class Gateway extends WebSocketServer {
                 var server=proxy.getServer(id).orElse(null);
                 if (server==null) continue;
                 var viewers=new HashSet<UUID>();
-                for (var p:server.getPlayersConnected()) if (p.hasPermission("fcl.chat.global")) viewers.add(p.getUniqueId());
+                for (var p:server.getPlayersConnected()) if (p.hasPermission("fcl.chat.global") && allowed.test(p)) viewers.add(p.getUniqueId());
                 if (viewers.isEmpty()) continue;
                 var filtered=new Relay(relay.sender(),relay.name(),relay.server(),relay.text(),viewers);
                 try { peer.socket.send(encode(new Update(++peer.sent,now,null,null,filtered))); }

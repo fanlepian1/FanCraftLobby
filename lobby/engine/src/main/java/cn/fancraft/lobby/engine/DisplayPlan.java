@@ -81,7 +81,7 @@ public final class DisplayPlan {
             if (item!=null && !program.items().containsKey(item)) throw f.bad("未知物品 "+item);
             var animation=frames(item!=null?"":f.take(f.has("frames")?"frames":"text"),refresh);
             if (!personal) for (var template:animation.values()) for (String key:template.dependencies())
-                if (!key.equals("memory_used") && !key.equals("network_online") &&
+                if (!key.equals("memory_used") && !key.startsWith("network_") &&
                         !key.startsWith("server_") && !key.startsWith("group_"))
                     throw f.bad("个人占位符需要 personal: true");
             Template right=board && f.has("right")?new Template(f.string("right")):null;

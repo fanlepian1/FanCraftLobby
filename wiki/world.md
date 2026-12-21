@@ -12,12 +12,12 @@
 4. 在大厅运行目录逐条执行。预检成功才切换，并记下 `previous=` 后的备份 ID。
 
 ```sh
-java -jar FanCraftLobby-0.15.0.jar --world-check summer
-java -jar FanCraftLobby-0.15.0.jar --world-apply summer
-java -jar FanCraftLobby-0.15.0.jar --world-check
+java -jar FanCraftLobby-0.16.0.jar --world-check summer
+java -jar FanCraftLobby-0.16.0.jar --world-apply summer
+java -jar FanCraftLobby-0.16.0.jar --world-check
 ```
 
-5. 先用 `--local` 检查出生、`/spawn`、掉落救援、NPC 和全息位置，验收后再切回正式启动。出错时停服，执行 `java -jar FanCraftLobby-0.15.0.jar --world-rollback <备份ID>`。回退会恢复世界、NPC、全息和备份中已有的 travel、region、movement 配置。请另行保留原地图和装饰文件，并备份换图后做过的配置改动。
+5. 先用 `--local` 检查出生、`/spawn`、掉落救援、NPC 和全息位置，验收后再切回正式启动。出错时停服，执行 `java -jar FanCraftLobby-0.16.0.jar --world-rollback <备份ID>`。回退会恢复世界、NPC、全息和备份中已有的 travel、region、movement 配置。请另行保留原地图和装饰文件，并备份换图后做过的配置改动。
 
 大厅只读缓存副本，忽略 level.dat，不向来源写回。为 `cache/maps/` 预留至少一份区域文件的额外空间。详见 [换图与验收](../docs/26-第八阶段部署与验收.md)。
 

@@ -1,5 +1,5 @@
 name: FCL-IP2Region
-version: 0.15.0
+version: 0.16.0
 api-version: "0.7"
 author: FanCraft
 main: cn.fancraft.ip2region.IP2Region

@@ -354,6 +354,7 @@ final class Gameplay implements AutoCloseable {
         bulletins.tick(users.values(),System.nanoTime()/1_000_000,java.time.Instant.now());
         for (User user:users.values()) if (user.active()) {
             user.syncAccess();
+            community.sync(user);
             user.panel.tick();
             if (refresh) user.panel.refresh();
         }
@@ -468,6 +469,7 @@ final class Gameplay implements AutoCloseable {
                 preference(key.equals("sidebar")?key:"hub_"+key,on);
                 if (key.equals("sidebar")) { view.enabled=on; view.board(); }
                 if (key.equals("holograms")) holograms=on;
+                community.changed(this);
             }
             view.invalidate();
             panel.equip(true);
@@ -511,6 +513,7 @@ final class Gameplay implements AutoCloseable {
                     if (!allowed("fcl.vanish")) return;
                     boolean hidden=vanished.add(profile.id());
                     if (!hidden) vanished.remove(profile.id());
+                    community.changed(this);
                     refreshAll();
                     player.sendMessage(hidden?"已开启隐身":"已关闭隐身");
                 }
@@ -546,6 +549,7 @@ final class Gameplay implements AutoCloseable {
                     case "spawn" -> { if (!target.home()) { player.sendMessage("暂时无法传送。"); return; } }
                     default -> {
                         target.muted=parts[0].equals("mute");
+                        community.changed(target);
                         target.player.sendMessage(target.muted?"本次大厅会话已禁言。":"禁言已解除。");
                     }
                 }
@@ -844,7 +848,7 @@ final class Gameplay implements AutoCloseable {
                     logDiagnostics.run();
                 }
                 case "proxy-command" -> { return network.connect(player,target.substring("server ".length())); }
-                case "connect" -> { return network.connect(player,target.equals("last")?profile.lastServer():target); }
+                case "connect" -> { return target.startsWith("group:")?network.group(player,target.substring(6)):network.connect(player,target.equals("last")?profile.lastServer():target); }
                 case "close-menu" -> panel.close();
                 case "open-menu" -> { return open(target); }
                 case "menu-back" -> { return panel.back(); }

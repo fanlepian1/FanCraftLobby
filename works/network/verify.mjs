@@ -13,7 +13,8 @@ const fixtureArg=process.argv.find(arg=>arg.startsWith('--fixture='));
 const fixture=fixtureArg?resolve(fixtureArg.slice(10),'region'):null;
 process.chdir('cache/network');
 const read=p=>readFileSync(p,'utf8'), write=writeFileSync;
-const v15=process.argv.includes('--v15');
+const v16=process.argv.includes('--v16');
+const v15=v16||process.argv.includes('--v15');
 const v14=v15||process.argv.includes('--v14');
 const v13=v14||process.argv.includes('--v13');
 const v12=v13||process.argv.includes('--v12');
@@ -24,7 +25,7 @@ const v09=v10||process.argv.includes('--v09');
 const v08=v09||process.argv.includes('--v08');
 const v07=v08||process.argv.includes('--v07');
 const v06=v07||process.argv.includes('--v06');
-const release=v15?'0.15.0':v14?'0.14.0':v13?'0.13.0':v12?'0.12.0':v11?'0.11.0':v101?'0.10.1':v10?'0.10.0':v09?'0.9.0':v08?'0.8.0':v07?'0.7.0':'0.6.0';
+const release=v16?'0.16.0':v15?'0.15.0':v14?'0.14.0':v13?'0.13.0':v12?'0.12.0':v11?'0.11.0':v101?'0.10.1':v10?'0.10.0':v09?'0.9.0':v08?'0.8.0':v07?'0.7.0':'0.6.0';
 const jar=name=>dist+'/FanCraft'+name+(v06?'-'+release+'.jar':'-0.5.0.jar');
 const random=()=>randomBytes(32).toString('hex');
 const secret=random(), nodes=['lobby','waiting','survival','fabric'], ports={}, tokens={};
@@ -189,6 +190,26 @@ try {
   }
   await diagnostics(/survival=READY\/AUTHENTICATED\/tps=\d.*fabric=READY\/AUTHENTICATED\/tps=\d/);
   console.log('PASS two bridges and empty lobby');
+  if(v16){
+    const file='proxy/plugins/fancraft/servers.yml',good=read(file);
+    async function manage(cmd,re){
+      const start=proxy.output.length;
+      proxy.say('fclnet '+cmd);
+      await proxy.wait(re,6000,start);
+    }
+    await manage('status',/NODE survival READY AUTHENTICATED 0\/20 paper/);
+    await manage('check',/NETWORK check OK/);
+    write(file,good+'\nrecovery-batch: 0\n');
+    await manage('reload',/NETWORK reload rejected/);
+    await manage('status',/NODE fabric READY AUTHENTICATED 0\/20 fabric/);
+    write(file,good.replace('order: 1,','order: 1, maintenance: true,'));
+    await manage('reload',/NETWORK reload OK/);
+    await diagnostics(/survival=MAINTENANCE\/AUTHENTICATED/);
+    write(file,good.replace('survival: LEAST','survival: BALANCED'));
+    await manage('reload',/NETWORK reload OK/);
+    await diagnostics(/survival=READY\/AUTHENTICATED/);
+    console.log('PASS hot reload, invalid config rollback, platforms and capacity');
+  }
   for(const [name,link] of links){
     blocked.add(name);
     for(const socket of link.sockets) socket.destroy();
@@ -282,6 +303,29 @@ try {
     client.say('act 1 global VIEW_FROMHUB_test');
     await client.wait(/DISPLAY 0 SystemChatPacket VIEW_FROMHUB_test/);
     assert.doesNotMatch(client.output,/DISPLAY 2 .*VIEW_(PAPER|FROMHUB)_test/);
+    if(v16){
+      await sleep(1800);
+      client.say('act 0 fclmsg FclProbe1 VIEW_DIRECT_test');
+      await client.wait(/DISPLAY 1 SystemChatPacket VIEW_DIRECT_test/,6000);
+      client.say('act 1 fclreply VIEW_REPLY_test');
+      await client.wait(/DISPLAY 0 SystemChatPacket VIEW_REPLY_test/,6000);
+      client.say('act 1 fclignore FclProbe0');
+      await sleep(1800);
+      client.say('act 0 fclreply VIEW_IGNORED_test');
+      await sleep(600);
+      client.say('act 1 fclunignore FclProbe0');
+      await sleep(400);
+      client.say('act 1 fclprivacy off');
+      await sleep(900);
+      client.say('act 0 fclreply VIEW_DISABLED_test');
+      await sleep(600);
+      client.say('act 1 fclprivacy on');
+      await sleep(1300);
+      client.say('act 0 fclnotice VIEW_NOTICE_test');
+      await client.wait(/DISPLAY 1 SystemChatPacket VIEW_NOTICE_test/,6000);
+      assert.doesNotMatch(client.output,/DISPLAY 2 .*VIEW_(DIRECT|REPLY|NOTICE)_test|DISPLAY .*VIEW_(DISABLED|IGNORED)_test/);
+      console.log('PASS direct, reply, ignore, opt-out, notice and bystander isolation');
+    }
     client.say('1');
     await diagnostics(/engineUsers=0 /);
     console.log('PASS Velocity global chat, permission isolation and Paper round trip');

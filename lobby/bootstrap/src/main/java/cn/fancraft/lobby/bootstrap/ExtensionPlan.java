@@ -30,7 +30,7 @@ record ExtensionPlan(String name,Path file,String main,Set<String> required,Set<
                     || !(spec.get("version") instanceof String version) || !version.matches("[0-9]+[.][0-9]+[.][0-9]+([-+][a-zA-Z0-9.-]+)?")
                     || !(spec.get("main") instanceof String main) || !main.matches("[a-zA-Z_][a-zA-Z0-9_.$]{1,180}")
                     || jar.getJarEntry(main.replace('.','/')+".class")==null
-                    || OFFICIAL.containsKey(expected) && (!main.equals(OFFICIAL.get(expected)) || !version.equals("0.15.0")))
+                    || OFFICIAL.containsKey(expected) && (!main.equals(OFFICIAL.get(expected)) || !version.equals("0.16.0")))
                 throw new IOException("版本或入口不兼容");
             return new ExtensionPlan(expected,file,main,dependencies(spec,"dependencies"),dependencies(spec,"soft-dependencies"));
         }

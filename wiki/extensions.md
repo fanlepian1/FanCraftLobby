@@ -8,7 +8,7 @@
 
 ## 坐姿与骑乘
 
-`FCL-GSit-0.15.0.jar` 读取 `extensions/FCL-GSit/config.yml`。以下为完整示例，默认需要对方同意才能叠坐。
+`FCL-GSit-0.16.0.jar` 读取 `extensions/FCL-GSit/config.yml`。以下为完整示例，默认需要对方同意才能叠坐。
 
 ```yaml
 sit: true
@@ -35,7 +35,7 @@ request-seconds: 15
 
 ## IP 地域查询
 
-`FCL-IP2Region-0.15.0.jar` 读取 `extensions/FCL-IP2Region/config.yml`。建议使用以下完整配置。
+`FCL-IP2Region-0.16.0.jar` 读取 `extensions/FCL-IP2Region/config.yml`。建议使用以下完整配置。
 
 ```yaml
 public-country: true

@@ -13,7 +13,8 @@ public final class PermissionProbe {
         var original=event.getProvider();
         event.setProvider(subject->{
             var fallback=original.createFunction(subject);
-            return key->key.equals("fcl.chat.global")?Tristate.TRUE:
+            return key->(key.equals("fcl.chat.global") || key.equals("fcl.chat.private")
+                    || key.equals("fcl.chat.announce") && p.getUsername().equals("FclProbe0"))?Tristate.TRUE:
                     key.equals("fcl.group.probe") && p.getUsername().equals("FclProbe0")?
                     (Files.exists(Path.of("grant-probe"))?Tristate.TRUE:Tristate.FALSE):fallback.getPermissionValue(key);
         });

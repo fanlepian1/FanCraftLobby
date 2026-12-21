@@ -20,15 +20,21 @@ public final class Wire {
     public enum Link { DISABLED, MISSING, AUTHENTICATED, EXPIRED, INCOMPATIBLE }
     public enum Access {
         READY("可进入"), FULL("已满员"), MAINTENANCE("维护中"), WHITELIST("白名单"),
-        DENIED("无权限"), PENDING("状态未知"), OFFLINE("离线"), REQUIRED("缺少 Bridge"),
+        DENIED("无权限"), VERSION("当前客户端版本不适用"), PENDING("状态未知"), OFFLINE("离线"), REQUIRED("缺少 Bridge"),
         BUSY("正在转服，请稍后"), FAILED("连接失败"), TIMEOUT("请求超时"), SUCCESS("连接成功");
         public final String text;
         Access(String text) { this.text=text; }
     }
-    public record Sample(Double tps,Double mspt,long heapMiB,long uptimeSeconds,boolean whitelist) {
+    public record Sample(Double tps,Double mspt,long heapMiB,long uptimeSeconds,boolean whitelist,
+                         String platform,Integer players,Integer capacity,Long heapLimitMiB) {
+        public Sample(Double tps,Double mspt,long heapMiB,long uptimeSeconds,boolean whitelist) {
+            this(tps,mspt,heapMiB,uptimeSeconds,whitelist,null,null,null,null);
+        }
         public Sample {
             if (tps!=null && (!Double.isFinite(tps)||tps<0||tps>21)
-                    || mspt!=null && (!Double.isFinite(mspt)||mspt<0) || heapMiB<0 || uptimeSeconds<0)
+                    || mspt!=null && (!Double.isFinite(mspt)||mspt<0) || heapMiB<0 || uptimeSeconds<0
+                    || platform!=null && !Set.of("paper","fabric").contains(platform)
+                    || players!=null && players<0 || capacity!=null && capacity<0 || heapLimitMiB!=null && heapLimitMiB<1)
                 throw new IllegalArgumentException();
         }
     }
@@ -55,7 +61,10 @@ public final class Wire {
             roles=Map.copyOf(copy);
         }
     }
-    public record Request(UUID generation,UUID request,UUID player,String target,long time) {
+    public record Request(UUID generation,UUID request,UUID player,String target,long time,boolean group) {
+        public Request(UUID generation,UUID request,UUID player,String target,long time) {
+            this(generation,request,player,target,time,false);
+        }
         public Request {
             Objects.requireNonNull(generation);
             Objects.requireNonNull(request);
@@ -63,7 +72,20 @@ public final class Wire {
             id(target);
         }
     }
-    public record Result(UUID request,UUID player,String target,Access access) {}
+    public record Result(UUID request,UUID player,String target,Access access,String destination) {
+        public Result(UUID request,UUID player,String target,Access access) { this(request,player,target,access,null); }
+        public Result {
+            if (destination!=null) id(destination);
+        }
+    }
+    public static final String SOCIAL_CHANNEL="fancraft:social";
+    public record Privacy(UUID generation,UUID player,long time,boolean direct,boolean global,boolean notices,
+                          boolean muted,boolean hidden,Set<UUID> ignored) {
+        public Privacy {
+            ignored=Set.copyOf(ignored);
+            if (ignored.size()>32) throw new IllegalArgumentException("屏蔽名单超限");
+        }
+    }
     public static final String CHAT_CHANNEL="fancraft:chat";
     public record ChatRequest(UUID generation,UUID request,UUID player,long time,String text) {}
     public record Relay(UUID sender,String name,String server,String text,Set<UUID> viewers) {

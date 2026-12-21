@@ -29,7 +29,7 @@ items:
 ```
 
 - `engine.yml` 的 timezone 影响日期变量。保留 `fcl:action/join` 作为入厅动作。`lobby.yml` 提供默认菜单、回城、显隐、转服动作和物品。共享目录可拆分多个文件，ID 须唯一。
-- 想点击就转服，在对应动作中用 `"connect:survival"`。survival 必须与代理登记的子服 ID 一致。`connect:last` 返回上次成功进入的子服。若改为 games，记得一起改物品里的 `%server_games_status%` 等变量。
+- 想点击就转服，在对应动作中用 `"connect:survival"`。survival 必须与代理登记的子服 ID 一致。`connect:last` 返回上次成功进入的子服。用 `"connect:group:survival"` 按[服务器组](network.md)选服。若改为 games，记得一起改物品里的 `%server_games_status%` 等变量。
 - 例如要限制权限，可把 travel 动作的列表改为含 `permission: fcl.travel` 和 `steps` 的对象，将原列表移入 steps，再给玩家 [授予节点](players.md)。入口都引用同一动作时，只改一处即可。
 - [进阶动作、嵌套条件与变量](../docs/30-动作条件与变量.md) 中有可运行的条件判断、变量计算和参数传递示例。
 

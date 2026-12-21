@@ -20,6 +20,8 @@ final class ChatService {
         final LinkedHashMap<String,Long> recent=new LinkedHashMap<>();
         final ArrayDeque<Long> burst=new ArrayDeque<>();
         UUID reply;
+        cn.fancraft.protocol.Wire.Privacy lastPrivacy;
+        long nextSync;
         long last=Long.MIN_VALUE;
     }
     private final Map<UUID,State> states=new HashMap<>();
@@ -44,6 +46,39 @@ final class ChatService {
         for (var key:list) if (key instanceof String value && value.startsWith(id+"=")) return true;
         return false;
     }
+    void changed(User u) {
+        var s=states.get(u.player.getUuid());
+        if (s!=null) s.nextSync=0;
+        sync(u);
+    }
+    void sync(User u) {
+        var generation=host.network.generation();
+        if (generation==null) return;
+        var state=state(u);
+        long now=System.currentTimeMillis();
+        if (now<state.nextSync) return;
+        state.nextSync=now+500;
+        var ids=new HashSet<UUID>();
+        for (String entry:ignores(u)) {
+            try { ids.add(UUID.fromString(entry.split("=",2)[0])); }
+            catch (IllegalArgumentException ignored) { /* old invalid preference */ }
+            if (ids.size()==32) break;
+        }
+        var old=state.lastPrivacy;
+        boolean chat=u.option("chat") && plan.chat().mode().equals("local");
+        var packet=new cn.fancraft.protocol.Wire.Privacy(generation,u.player.getUuid(),
+                old==null || now-old.time()>=5000?now:old.time(),
+                chat && plan.chat().social().direct() && u.option("private"),
+                chat && allowed(u,plan.chat().social().channels().get("global")),
+                u.option("announcements"),u.muted || !chat ||
+                plan.chat().permission()!=null && !u.allowed(plan.chat().permission()),
+                Boolean.TRUE.equals(u.read("player_vanished")),ids);
+        if (packet.equals(old)) return;
+        state.lastPrivacy=new cn.fancraft.protocol.Wire.Privacy(generation,packet.player(),now,packet.direct(),
+                packet.global(),packet.notices(),packet.muted(),packet.hidden(),ids);
+        u.player.sendPluginMessage(cn.fancraft.protocol.Wire.SOCIAL_CHANNEL,
+                cn.fancraft.protocol.Wire.encode(state.lastPrivacy));
+    }
     private void ignore(User u,String name,boolean remove) {
         var list=new ArrayList<>(ignores(u));
         if (name.isBlank()) {
@@ -60,6 +95,7 @@ final class ChatService {
             list.add(target.player.getUuid()+"="+target.player.getUsername());
         }
         u.save("hub_ignored",list);
+        changed(u);
         u.player.sendMessage(remove?"已解除屏蔽。":"已屏蔽。");
     }
     private Component text(User u,String key,String fallback,String name,String message) {

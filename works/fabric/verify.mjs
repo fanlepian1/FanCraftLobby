@@ -9,7 +9,7 @@ import assert from 'node:assert/strict';
 const root=resolve('cache/fabric'), dist=resolve('build/distributions');
 const eula=readFileSync('cache/network/fabric/eula.txt','utf8');
 assert.match(eula,/^eula=true\s*$/m);
-const jar=join(dist,'FanCraftBridge-Fabric-0.15.0.jar'), host=join(dist,'FanCraftLobby-0.15.0.jar');
+const jar=join(dist,'FanCraftBridge-Fabric-0.16.0.jar'), host=join(dist,'FanCraftLobby-0.16.0.jar');
 const hash=file=>createHash('sha256').update(readFileSync(file)).digest('hex');
 const sha=hash(jar);
 const matrix=JSON.parse(readFileSync(new URL('./versions.json',import.meta.url)));
@@ -80,14 +80,15 @@ async function run(v){
     await wait(()=>samples.get(node)?.metrics.whitelist && samples.get(node)?.maintenance,child,22000);
     const last=samples.get(node);
     assert(last.seq>first.seq);
-    const {tps,mspt,heapMiB,uptimeSeconds}=last.metrics;
+    const {tps,mspt,heapMiB,uptimeSeconds,players,capacity,platform,heapLimitMiB}=last.metrics;
+    assert(platform==='fabric' && players===0 && capacity>0 && heapLimitMiB>=heapMiB);
     assert(tps>0 && tps<=20 && mspt>0 && mspt<1000 && heapMiB>0 && uptimeSeconds>0);
     child.stdin.write('stop\n');
     await wait(()=>child.exitCode!==null,child,30000);
     assert.equal(child.exitCode,0);
     const tick=output.match(/FanCraftBridge MC .*? tick=(\w+)/)?.[1];
     assert(tick);
-    const result={...fixture,classpath:undefined,sha,tick,tps,mspt,heapMiB,uptimeSeconds,whitelistChanged:true,maintenanceChanged:true};
+    const result={...fixture,classpath:undefined,sha,tick,tps,mspt,heapMiB,uptimeSeconds,players,capacity,platform,heapLimitMiB,whitelistChanged:true,maintenanceChanged:true};
     writeFileSync(join(cwd,'result.json'),JSON.stringify(result));
     console.log('PASS',v,fixture.java,tick,tps,mspt);
   }finally{

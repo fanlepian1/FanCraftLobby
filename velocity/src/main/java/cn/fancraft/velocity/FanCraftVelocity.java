@@ -23,12 +23,17 @@ import static cn.fancraft.protocol.Wire.*;
 public final class FanCraftVelocity {
     private static final MinecraftChannelIdentifier CHANNEL_ID=MinecraftChannelIdentifier.from(CHANNEL);
     private static final MinecraftChannelIdentifier CHAT_ID=MinecraftChannelIdentifier.from(CHAT_CHANNEL);
+    private static final MinecraftChannelIdentifier GROUP_ID=MinecraftChannelIdentifier.from("fancraft:group");
+    private static final MinecraftChannelIdentifier SOCIAL_ID=MinecraftChannelIdentifier.from(SOCIAL_CHANNEL);
+    private NetworkSocial social;
+    private ClientProtocol protocol;
+    private record Attempt(Request request,String destination) {}
     private record Recent(long time,String text) {}
     private final Map<Player,Recent> chatCooldown=new HashMap<>();
     private final ProxyServer proxy;
     private final Logger log;
     private final Path path;
-    private final Map<Player,Request> pending=new ConcurrentHashMap<>();
+    private final Map<Player,Attempt> pending=new ConcurrentHashMap<>();
     private final Map<Player,Long> cooldown=new ConcurrentHashMap<>();
     private final Map<UUID,Long> seen=new ConcurrentHashMap<>();
     private final Map<Player,Wait> waiting=new ConcurrentHashMap<>();
@@ -44,15 +49,25 @@ public final class FanCraftVelocity {
     }
     @Subscribe public void init(ProxyInitializeEvent event) throws Exception {
         var catalog=Catalog.load(proxy,path);
+        protocol=ClientProtocol.detect(proxy,log);
         gateway=new Gateway(catalog,proxy,log);
         config=catalog;
+        social=new NetworkSocial(proxy,gateway,()->config,this::accept);
         proxy.getChannelRegistrar().register(CHANNEL_ID);
-        proxy.getChannelRegistrar().register(CHAT_ID);
+        proxy.getChannelRegistrar().register(CHAT_ID,GROUP_ID,SOCIAL_ID);
         gateway.start();
         proxy.getScheduler().buildTask(this,this::probe).repeat(5,TimeUnit.SECONDS).schedule();
         proxy.getScheduler().buildTask(this,this::tick).repeat(1,TimeUnit.SECONDS).schedule();
         var commands=proxy.getCommandManager();
-        if (!catalog.chatServers().isEmpty()) commands.register(commands.metaBuilder("fclglobal").plugin(this).build(),
+        commands.register(commands.metaBuilder("fclnet").plugin(this).build(),(SimpleCommand)i -> {
+            if (i.source() instanceof com.velocitypowered.api.proxy.ConsoleCommandSource)
+                manage(i.arguments().length==1?i.arguments()[0]:"status");
+        });
+        for (String cmd:List.of("fclmsg","fclreply","fclignore","fclunignore","fclprivacy","fclnotice"))
+            commands.register(commands.metaBuilder(cmd).plugin(this).build(),(SimpleCommand)i -> {
+                if (i.source() instanceof Player p) social.execute(cmd,p,i.arguments());
+            });
+        commands.register(commands.metaBuilder("fclglobal").plugin(this).build(),
                 (SimpleCommand)i -> {
                     if (!(i.source() instanceof Player p)) return;
                     var connection=p.getCurrentServer().orElse(null);
@@ -65,6 +80,34 @@ public final class FanCraftVelocity {
         commands.register(commands.metaBuilder("fclretry").plugin(this).build(),(SimpleCommand)i -> {
             if (i.source() instanceof Player p && waiting.containsKey(p)) retry(p);
         });
+    }
+    private synchronized void manage(String action) {
+        if (action.equals("status")) {
+            var versions=new TreeMap<Integer,Integer>();
+            proxy.getAllPlayers().forEach(p->versions.merge(protocol.read(p),1,Integer::sum));
+            log.info("NETWORK nodes={} waiting={} pending={} protocols={}",config.nodes().size(),waiting.size(),pending.size(),versions);
+            for (var node:config.nodes().values()) {
+                var e=node.view(now());
+                log.info("NODE {} {} {} {}/{} {}",e.id(),e.access(),e.bridge(),e.online(),e.max(),
+                        e.metrics()==null?"-":e.metrics().platform());
+            }
+            return;
+        }
+        if (!Set.of("check","reload").contains(action)) { log.info("fclnet status|check|reload"); return; }
+        try {
+            var next=Catalog.load(proxy,path);
+            if (config.port()!=next.port() || !config.lobby().equals(next.lobby()) || !config.waiting().equals(next.waiting())) {
+                log.warn("NETWORK restart required"); return;
+            }
+            if (action.equals("reload")) {
+                gateway.reconfigure(next);
+                config=next;
+            }
+            log.info("NETWORK {} OK nodes={}",action,next.nodes().size());
+        } catch (Exception invalid) {
+            // Parser exceptions can include complete configuration lines.
+            log.warn("NETWORK {} rejected ({})",action,invalid.getClass().getSimpleName());
+        }
     }
     @Subscribe public void stop(ProxyShutdownEvent event) throws InterruptedException {
         if (gateway!=null) gateway.stop(1500);
@@ -88,6 +131,7 @@ public final class FanCraftVelocity {
         }
     }
     private void update(Node node,Node.Ping ping) {
+        if (config.nodes().get(node.config.id())!=node) return;
         var old=node.view(now());
         node.ping(ping,now());
         var state=node.view(now());
@@ -97,26 +141,32 @@ public final class FanCraftVelocity {
             proxy.getAllPlayers().stream().filter(p -> p.hasPermission("fcl.alerts"))
                 .forEach(p -> p.sendMessage(Component.text(node.config.name()+" 连续探测失败")));
     }
+    private Routing.Choice check(Player player,Node node) {
+        var id=node.config.id();
+        var server=proxy.getServer(id).orElse(null);
+        if (server==null) return new Routing.Choice(node,Access.OFFLINE,0,null);
+        int reserved=0;
+        for (var item:pending.entrySet())
+            if (item.getKey()!=player && item.getValue().destination().equals(id)) reserved++;
+        return Routing.check(node,now(),server.getPlayersConnected().size(),reserved,
+                protocol.read(player),player::hasPermission);
+    }
     private Access access(Player player,String id) {
         Node node=config.nodes().get(id);
-        if (node==null || proxy.getServer(id).isEmpty()) return Access.DENIED;
-        var cfg=node.config;
-        if (node.role.equals("bridge") && !cfg.visible()
-                || !cfg.permission().isEmpty() && !player.hasPermission(cfg.permission())
-                || !cfg.groupPermission().isEmpty() && !player.hasPermission(cfg.groupPermission())) return Access.DENIED;
-        Entry entry=node.view(now());
-        if (entry.access()==Access.READY && entry.max()!=null &&
-                proxy.getServer(id).orElseThrow().getPlayersConnected().size()>=entry.max()) return Access.FULL;
-        return entry.access();
+        return node==null?Access.DENIED:check(player,node).access();
     }
-    @Subscribe public void before(ServerPreConnectEvent e) {
+    private static boolean matches(Node node,Request request) {
+        return node.role.equals("bridge") && node.config.visible() &&
+                request.target().equals(request.group()?node.config.group():node.config.id());
+    }
+    @Subscribe public synchronized void before(ServerPreConnectEvent e) {
         var target=e.getResult().getServer().orElse(null);
         if (target==null) return;
         var p=e.getPlayer();
         String id=name(target);
         var request=pending.get(p);
         if (config==null || access(p,id)!=Access.READY ||
-                config.nodes().get(id).role.equals("bridge") && (request==null || !request.target().equals(id)) ||
+                config.nodes().get(id).role.equals("bridge") && (request==null || !request.destination().equals(id) || !matches(config.nodes().get(id),request.request())) ||
                 config.waiting().contains(id) && !attempts(p).contains(id))
             e.setResult(ServerPreConnectEvent.ServerResult.denied());
     }
@@ -125,26 +175,30 @@ public final class FanCraftVelocity {
                 .toLowerCase(Locale.ROOT).replaceAll("[\\p{Z}\\p{C}\\s]+","");
     }
     private void relay(Player player,String server,String text) {
-        if (!config.chatServers().contains(server) || !player.hasPermission("fcl.chat.global")) {
+        if (!config.chatServers().contains(server) || !player.hasPermission("fcl.chat.global") || !social.sends(player)) {
             player.sendMessage(Component.text("全局频道未开放或无权使用。"));return;
         }
+        if (!accept(player,text)) return;
+        gateway.chat(new Relay(player.getUniqueId(),player.getUsername(),server,text,Set.of()),p->social.receives(p,player.getUniqueId()));
+        var message=Component.text("[全局/"+server+"] "+player.getUsername()+" › "+text);
+        for (String id:config.chatServers()) if (config.nodes().get(id).role.equals("bridge"))
+            proxy.getServer(id).ifPresent(s->s.getPlayersConnected().stream()
+                    .filter(p->p.hasPermission("fcl.chat.global") && social.receives(p,player.getUniqueId())).forEach(p->p.sendMessage(message)));
+    }
+    private boolean accept(Player player,String text) {
         String key=normalizeChat(text);
         if (key.isEmpty() || text.codePointCount(0,text.length())>256 || text.codePoints().anyMatch(Character::isISOControl)
                 || config.chatFilter().stream().anyMatch(key::contains)) {
-            player.sendMessage(Component.text("全局频道拒绝了该内容。"));return;
+            player.sendMessage(Component.text("跨服频道拒绝了该内容。"));return false;
         }
         synchronized(chatCooldown) {
             var previous=chatCooldown.get(player);
             if (previous!=null && now()-previous.time()<(previous.text().equals(key)?10000:1500)) {
-                player.sendMessage(Component.text("全局频道发送过快。"));return;
+                player.sendMessage(Component.text("跨服频道发送过快。"));return false;
             }
             chatCooldown.put(player,new Recent(now(),key));
         }
-        gateway.chat(new Relay(player.getUniqueId(),player.getUsername(),server,text,Set.of()));
-        var message=Component.text("[全局/"+server+"] "+player.getUsername()+" › "+text);
-        for (String id:config.chatServers()) if (config.nodes().get(id).role.equals("bridge"))
-            proxy.getServer(id).ifPresent(s->s.getPlayersConnected().stream()
-                    .filter(p->p.hasPermission("fcl.chat.global")).forEach(p->p.sendMessage(message)));
+        return true;
     }
     private void chat(PluginMessageEvent event) {
         event.setResult(PluginMessageEvent.ForwardResult.handled());
@@ -163,7 +217,9 @@ public final class FanCraftVelocity {
     }
     @Subscribe public void message(PluginMessageEvent event) {
         if (CHAT_ID.equals(event.getIdentifier())) { chat(event);return; }
-        if (!CHANNEL_ID.equals(event.getIdentifier())) return;
+        if (SOCIAL_ID.equals(event.getIdentifier())) { social.sync(event); return; }
+        boolean group=GROUP_ID.equals(event.getIdentifier());
+        if (!group && !CHANNEL_ID.equals(event.getIdentifier())) return;
         event.setResult(PluginMessageEvent.ForwardResult.handled());
         if (config==null || !(event.getSource() instanceof ServerConnection sc) ||
                 !(event.getTarget() instanceof Player p) || sc.getPlayer()!=p ||
@@ -174,24 +230,40 @@ public final class FanCraftVelocity {
         if (!p.getUniqueId().equals(req.player()) || !fresh(req.time(),time,5000)
                 || !gateway.valid(config.lobby(),req.generation()) || seen.size()>=4096 ||
                 seen.putIfAbsent(req.request(),time)!=null) return;
-        var node=config.nodes().get(req.target());
-        var reason=node==null || !node.config.visible()?Access.DENIED:access(p,req.target());
-        if (reason!=Access.READY) { result(req,reason); return; }
-        if (time-cooldown.getOrDefault(p,0L)<2000 || pending.putIfAbsent(p,req)!=null) {
-            result(req,Access.BUSY);
-            return;
+        if (req.group()!=group) return;
+        Attempt attempt;
+        RegisteredServer target;
+        synchronized(this) {
+            if (p.getCurrentServer().orElse(null)!=sc || !gateway.valid(config.lobby(),req.generation())) return;
+            if (time-cooldown.getOrDefault(p,0L)<2000 || pending.containsKey(p)) {
+                result(req,Access.BUSY,null); return;
+            }
+            var candidates=config.nodes().values().stream().filter(n->matches(n,req)).map(n->check(p,n)).toList();
+            var mode=config.routing().getOrDefault(req.target(),Routing.Mode.LEAST);
+            var choice=Routing.choose(candidates,mode).orElse(null);
+            if (choice==null || choice.access()!=Access.READY) {
+                result(req,choice==null?Access.DENIED:choice.access(),null); return;
+            }
+            String id=choice.node().config.id();
+            target=proxy.getServer(id).orElse(null);
+            if (target==null) { result(req,Access.OFFLINE,null); return; }
+            attempt=new Attempt(req,id);
+            pending.put(p,attempt);
+            cooldown.put(p,time);
         }
-        cooldown.put(p,time);
-        var target=proxy.getServer(req.target()).orElseThrow();
-        p.createConnectionRequest(target).connect().orTimeout(10,TimeUnit.SECONDS).whenComplete((out,error) -> {
-            if (!pending.remove(p,req)) return;
-            boolean arrived=p.getCurrentServer().map(s -> s.getServer().equals(target)).orElse(false);
-            result(req,arrived?Access.SUCCESS:error instanceof TimeoutException?Access.TIMEOUT:Access.FAILED);
-        });
+        try {
+            p.createConnectionRequest(target).connect().orTimeout(10,TimeUnit.SECONDS).whenComplete((out,error) -> {
+                if (!pending.remove(p,attempt)) return;
+                boolean arrived=p.getCurrentServer().map(s -> s.getServer().equals(target)).orElse(false);
+                result(req,arrived?Access.SUCCESS:error instanceof TimeoutException?Access.TIMEOUT:Access.FAILED,attempt.destination());
+            });
+        } catch (RuntimeException error) {
+            if (pending.remove(p,attempt)) result(req,Access.FAILED,attempt.destination());
+        }
     }
-    private void result(Request req,Access status) {
-        log.info("TRANSFER {} {} {}",req.request(),req.target(),status);
-        gateway.result(config.lobby(),new Result(req.request(),req.player(),req.target(),status));
+    private void result(Request req,Access status,String destination) {
+        log.info("TRANSFER {} {} {}",req.request(),destination==null?req.target():destination,status);
+        gateway.result(config.lobby(),new Result(req.request(),req.player(),req.target(),status,destination));
     }
 
     private Set<String> attempts(Player p) { return tried.computeIfAbsent(p,k -> ConcurrentHashMap.newKeySet()); }
@@ -200,7 +272,7 @@ public final class FanCraftVelocity {
         var chain=new ArrayList<String>();
         chain.add(config.lobby());
         chain.addAll(config.waiting());
-        for (String id:chain) if (visited.add(id) && access(p,id)==Access.READY) return proxy.getServer(id).orElse(null);
+        for (String id:chain) if (access(p,id)==Access.READY && visited.add(id)) return proxy.getServer(id).orElse(null);
         return null;
     }
     private static Component unavailable() { return Component.text("大厅暂不可用，暂无其他等待节点，请稍后重试。"); }
@@ -247,6 +319,7 @@ public final class FanCraftVelocity {
         cooldown.remove(p);
         synchronized(chatCooldown) { chatCooldown.remove(p); }
         pending.remove(p);
+        social.leave(p);
     }
     private void retry(Player p) {
         if (access(p,config.lobby())==Access.READY && now()-cooldown.getOrDefault(p,0L)>=2000)
@@ -262,8 +335,10 @@ public final class FanCraftVelocity {
         gateway.sweep();
         long time=now();
         seen.values().removeIf(when -> time-when>10000);
-        int batch=5;
-        for (var item:waiting.entrySet()) {
+        int batch=config.recoveryBatch();
+        var queue=new ArrayList<>(waiting.entrySet());
+        queue.sort(Comparator.comparingLong(item->cooldown.getOrDefault(item.getKey(),item.getValue().start())));
+        for (var item:queue) {
             Player player=item.getKey();
             Wait wait=item.getValue();
             float remaining=1-(time-wait.start())/(config.timeout()*1000f);
@@ -273,7 +348,7 @@ public final class FanCraftVelocity {
                 RegisteredServer next=fallback(player);
                 if (next==null) player.disconnect(unavailable());
                 else move(player,next);
-            } else if (batch-->0) retry(player);
+            } else if (batch>0 && access(player,config.lobby())==Access.READY) { batch--; retry(player); }
         }
     }
 }

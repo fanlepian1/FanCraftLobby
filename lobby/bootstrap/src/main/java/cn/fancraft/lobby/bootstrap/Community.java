@@ -215,6 +215,8 @@ final class Community implements AutoCloseable {
         }
     }
     void chat(PlayerChatEvent event) { chat.chat(event); }
+    void changed(Gameplay.User user) { chat.changed(user); }
+    void sync(Gameplay.User user) { chat.sync(user); }
     void relay() { chat.relay(); }
     String chatStats() { return chat.stats(); }
     void leave(Player p) { states.remove(p);chat.leave(p); }

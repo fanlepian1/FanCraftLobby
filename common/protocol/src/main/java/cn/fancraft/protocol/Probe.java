@@ -14,10 +14,10 @@ public final class Probe implements AutoCloseable {
                 () -> Files.exists(folder.resolve("maintenance")),update -> {},() -> {});
         client.start();
     }
-    public void record(double tps,Double mspt,boolean whitelist) {
+    public void record(double tps,Double mspt,boolean whitelist,String platform,int players,int capacity) {
         var rt=Runtime.getRuntime();
         value=new Sample(Math.min(tps,20),mspt,(rt.totalMemory()-rt.freeMemory())>>20,
-                ManagementFactory.getRuntimeMXBean().getUptime()/1000,whitelist);
+                ManagementFactory.getRuntimeMXBean().getUptime()/1000,whitelist,platform,players,capacity,rt.maxMemory()>>20);
         measured=System.nanoTime();
     }
     @Override public void close() { client.close(); }

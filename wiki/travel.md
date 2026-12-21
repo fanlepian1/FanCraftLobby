@@ -4,7 +4,7 @@
 
 以下五段配置可在默认石英广场一起试用。玩家从出生点向东走 10 格会看到入口提示，点击确认后开始倒计时。离开入口会取消，停留 3 秒会被送到西侧广场。本机测试无需代理，接入 Velocity 后可将出口改成子服。
 
-**升级到 0.15**　按[运维步骤](operations.md)备份，停服后换用同版本组件，执行 `java -jar FanCraftLobby-0.15.0.jar --init`。已有 YAML 会保留。先检查旧命令与别名是否占用了 `warp`、`warps`、`back`、`setwarp`、`delwarp`、`fly`、`portal`。示例坐标仅适用于新建的测试平台，真实地图请先看[地图与保护](world.md)。
+**从 0.14 或更早版本升级**　按[运维步骤](operations.md)备份，停服后换用同版本组件，执行 `java -jar FanCraftLobby-0.16.0.jar --init`。已有 YAML 会保留。先检查旧命令与别名是否占用了 `warp`、`warps`、`back`、`setwarp`、`delwarp`、`fly`、`portal`。示例坐标仅适用于新建的测试平台，真实地图请先看[地图与保护](world.md)。
 
 ## 1. 传送点和出生策略
 
@@ -88,7 +88,7 @@ regions:
 | 目标 | 写法 |
 | --- | --- |
 | 直达某个子服 | `portal: {type: server, target: survival, countdown: 3s}` |
-| 在服务器组内选择有空位且人数最少的可用节点 | `portal: {type: group, target: survival, cooldown: 5s}` |
+| 按[代理策略](network.md)选择可用节点，默认优先人数少的服 | `portal: {type: group, target: survival, cooldown: 5s}` |
 | 打开默认选服菜单 | `portal: {type: action, target: fcl:action/servers}` |
 
 ## 3. 玩家移动

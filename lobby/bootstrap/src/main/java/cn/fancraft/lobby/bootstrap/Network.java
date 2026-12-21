@@ -17,6 +17,10 @@ final class Network implements AutoCloseable {
     private final ArrayBlockingQueue<Result> results=new ArrayBlockingQueue<>(256);
     private final ArrayBlockingQueue<Update> chat=new ArrayBlockingQueue<>(128);
     private volatile Update snapshot;
+    UUID generation() {
+        var state=current();
+        return state==null?null:state.directory().generation();
+    }
     boolean global(Player player,String text) {
         var state=current();
         if (state==null) return false;
@@ -55,7 +59,8 @@ final class Network implements AutoCloseable {
                     !active.request().target().equals(r.target())) continue;
             pending.remove(r.player());
             if (r.access()==Access.SUCCESS) {
-                store.lastServer(r.player(),r.target()).whenComplete((ignored,error) -> {
+                if (active.request().group() && r.destination()==null) continue;
+                store.lastServer(r.player(),r.destination()==null?r.target():r.destination()).whenComplete((ignored,error) -> {
                     if (error!=null) Lobby.CONTROL.error("保存上次子服失败",error);
                 });
             } else if (active.player().isOnline()) notify(active.player(),r.access().text);
@@ -77,29 +82,25 @@ final class Network implements AutoCloseable {
     }
     boolean group(Player player,String group) {
         var update=current();
-        if (update!=null) {
-            Entry best=null;
-            for (var e:update.directory().servers()) {
-                if (!e.group().equals(group) || e.access()!=Access.READY || e.online()==null
-                        || e.max()!=null && e.online()>=e.max()) continue;
-                if (best==null || e.online()<best.online()) best=e;
-            }
-            if (best!=null) return connect(player,best.id());
+        if (update==null || update.directory().servers().stream().noneMatch(e->e.group().equals(group))) {
+            notify(player,"当前服务器组没有可用节点。"); return false;
         }
-        notify(player,"当前服务器组没有可用节点。");
-        return false;
+        return request(player,update,group,group,true);
     }
     boolean connect(Player player,String target) {
         var update=current();
         var entry=update==null?null:find(update.directory(),target);
         if (entry==null) { notify(player,"当前没有可用的目标信息。"); return false; }
-        if (entry.access()!=Access.READY) { notify(player,entry.access().text); return false; }
+        if (entry.access()!=Access.READY && entry.access()!=Access.WHITELIST) { notify(player,entry.access().text); return false; }
+        return request(player,update,target,entry.name(),false);
+    }
+    private boolean request(Player player,Update update,String target,String name,boolean group) {
         var id=player.getUuid();
         if (pending.containsKey(id)) { notify(player,Access.BUSY.text); return false; }
-        var req=new Request(update.directory().generation(),UUID.randomUUID(),id,target,System.currentTimeMillis());
+        var req=new Request(update.directory().generation(),UUID.randomUUID(),id,target,System.currentTimeMillis(),group);
         pending.put(id,new Pending(player,req));
-        notify(player,"正在连接 "+entry.name()+"…");
-        player.sendPluginMessage(CHANNEL,encode(req));
+        notify(player,"正在连接 "+name+"…");
+        player.sendPluginMessage(group?"fancraft:group":CHANNEL,encode(req));
         return true;
     }
     Object read(String key) {
@@ -109,6 +110,7 @@ final class Network implements AutoCloseable {
     }
     static Object value(Directory data,String key) {
         if (key.equals("network_online")) return data.online();
+        if (key.equals("network_ready")) return (int)data.servers().stream().filter(s->s.access()==Access.READY).count();
         if (key.startsWith("online:")) {
             var server=find(data,key.substring(7));
             return server==null || server.reach()==Reach.UNKNOWN?null:server.reach()==Reach.ONLINE;
@@ -119,8 +121,15 @@ final class Network implements AutoCloseable {
             int total=0;
             boolean found=false;
             for (var server:data.servers()) if (server.group().equals(group)) {
-                if (server.online()==null) return null;
-                total+=server.online();
+                Integer n=switch(key.substring(pos+1)) {
+                    case "online" -> server.online();
+                    case "ready" -> server.access()==Access.READY?1:0;
+                    case "max" -> server.max();
+                    case "slots" -> server.access()==Access.READY?server.slots():Integer.valueOf(0);
+                    default -> null;
+                };
+                if (n==null) return null;
+                total+=n;
                 found=true;
             }
             return found?total:null;
@@ -145,6 +154,11 @@ final class Network implements AutoCloseable {
             case "tps" -> decimal(s==null?null:s.tps());
             case "mspt" -> decimal(s==null?null:s.mspt());
             case "memory" -> s==null?null:s.heapMiB();
+            case "platform" -> s==null?null:s.platform();
+            case "heaplimit" -> s==null?null:s.heapLimitMiB();
+            case "whitelist" -> s==null?null:s.whitelist();
+            case "players" -> s==null?null:s.players();
+            case "age" -> s==null?null:Math.max(0,System.currentTimeMillis()-e.measuredAt())/1000;
             case "uptime" -> s==null?null:s.uptimeSeconds();
             default -> null;
         };

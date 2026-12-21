@@ -44,7 +44,8 @@ public final class FabricBridge implements DedicatedServerModInitializer {
         if (++ticks%20!=0) return;
         long now=System.nanoTime();
         try {
-            probe.record(20e9/(now-since),metrics.mspt(server),metrics.whitelisted(server));
+            probe.record(20e9/(now-since),metrics.mspt(server),metrics.whitelisted(server),
+                    "fabric",metrics.online(server),metrics.capacity(server));
             since=now;
         } catch (ReflectiveOperationException e) { throw new IllegalStateException(e); }
     }

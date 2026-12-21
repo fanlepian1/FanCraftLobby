@@ -16,7 +16,7 @@ public final class Template {
             "player_session","player_first_join","player_last_join","player_new","player_vanished",
             "region","regions","warp","flying","world_time","weather","chat_channel","chat_server","chat_target","language","pref_private","pref_mentions","pref_global","pref_sidebar","pref_chat","pref_announcements","pref_sounds","pref_particles","pref_holograms","pref_welcome",
             "player_visits","player_playtime","server_online","server_max","server_tps","memory_used","menu_page","menu_pages","menu_search","rank_position","rank_name","rank_value","hologram_page","hologram_pages",
-            "welcome","interactions","action_group","action_source","repeat_index","sneaking","on_ground","health","menu_open","player_mode","hand","world","x","y","z","player_city","network_online","visibility");
+            "welcome","interactions","action_group","action_source","repeat_index","sneaking","on_ground","health","menu_open","player_mode","hand","world","x","y","z","player_city","network_online","network_ready","visibility");
     // MiniMessage gradients can produce distinct component objects on successive parses.
     private final String source;
     private final Component base;
@@ -56,7 +56,7 @@ public final class Template {
             return;
         }
         if (BUILTINS.contains(name) || Set.of("last_server","player_country","player_province","player_isp","chat_message","argument").contains(name) ||
-                name.matches("server_[a-z0-9_-]+_(name|status|access|group|description|online|slots|max|motd|version|latency|bridge|tps|mspt|memory|uptime)|group_[a-z0-9_-]+_online|ext_[a-z0-9_]+")) return;
+                name.matches("server_[a-z0-9_-]+_(name|status|access|group|description|online|slots|max|motd|version|latency|bridge|tps|mspt|memory|uptime|platform|heaplimit|whitelist|players|age)|group_[a-z0-9_-]+_(online|ready|slots|max)|ext_[a-z0-9_]+")) return;
         if (name.startsWith("time_") || name.startsWith("date_")) {
             DateTimeFormatter.ofPattern(name.substring(5));
             return;

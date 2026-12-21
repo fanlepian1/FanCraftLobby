@@ -26,7 +26,7 @@
 
 1. 执行 `fcl maintenance on`，在代理端确认停止分流并转移玩家。输入 `stop`，等待 `STOPPED`。不要同时启动两个指向同一目录的进程。
 2. 停服后备份整个运行目录，尤其是 `config.yml`、`configs/`、`modules/`、`worlds/`、`data/` 和 `extensions/`。另存代理和子服配置，密钥单独安全备份。不要把数据库、日志或备份提交到公开仓库。
-3. 在副本上替换同版本组件。`--init` 补缺失文件，不覆盖已有自定义配置。旧 security v1 升级可执行 `java -jar FanCraftLobby-0.15.0.jar --migrate`，然后执行 `--check` 和 `--world-check`。迁移命令不导入 Paper 插件数据。
+3. 在副本上替换同版本组件。`--init` 补缺失文件，不覆盖已有自定义配置。旧 security v1 升级可执行 `java -jar FanCraftLobby-0.16.0.jar --migrate`，然后执行 `--check` 和 `--world-check`。迁移命令不导入 Paper 插件数据。
 4. 先隔离测试，再用正式入口检查权限、位置、菜单和跨服。核对维护状态，验收通过后恢复分流。若升级失败，先停服并恢复配套的旧程序和数据。地图单独回退见 [换图](world.md)。
 
 ## 先看哪些指标

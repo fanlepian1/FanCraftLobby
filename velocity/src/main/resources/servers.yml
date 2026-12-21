@@ -3,6 +3,8 @@ mode: MERGE
 lobby: lobby
 waiting: []
 wait-seconds: 60
+recovery-batch: 5
+routing: {survival: LEAST}
 groups: {}
 servers:
   survival: {name: 生存服, group: survival, order: 1, bridge: AUTO}

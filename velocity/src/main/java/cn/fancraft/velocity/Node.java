@@ -9,6 +9,7 @@ final class Node {
                   String permission,String groupPermission,Policy policy,boolean maintenance) {}
     record Ping(int online,int max,String version,String motd,long latency) {}
     final Config config;
+    final Routing.Options options;
     final String role;
     final String token;
     private Reach reach=Reach.UNKNOWN;
@@ -19,10 +20,21 @@ final class Node {
     private Link link=Link.MISSING;
 
     Node(Config config,String role,String token) {
+        this(config,role,token,Routing.Options.DEFAULT);
+    }
+    Node(Config config,String role,String token,Routing.Options options) {
+        this.options=options;
         this.config=config;
         this.role=role;
         this.token=token;
     }
+    synchronized void inherit(Node old) {
+        synchronized(old) {
+            reach=old.reach; pingAt=old.pingAt; good=old.good; bad=old.bad; basic=old.basic;
+            if (canKeep(old)) { beat=old.beat; link=old.link; }
+        }
+    }
+    boolean canKeep(Node old) { return role.equals(old.role) && token!=null && token.equals(old.token); }
     synchronized void ping(Ping ping,long now) {
         if (ping==null) {
             good=0;
@@ -51,16 +63,23 @@ final class Node {
         Sample metrics=data==null?null:data.metrics();
         Reach status=reach==Reach.ONLINE && !fresh(pingAt,now,TTL)?Reach.UNKNOWN:reach;
         Ping ping=status==Reach.ONLINE?basic:null;
+        Integer online=ping==null || ping.online()<0?null:ping.online();
+        Integer max=ping==null || ping.max()<0?null:ping.max();
+        if (ping!=null && metrics!=null) {
+            if (metrics.players()!=null) online=metrics.players();
+            if (metrics.capacity()!=null) max=metrics.capacity();
+        }
+        if (ping!=null && options.limit()>0) max=max==null?options.limit():Math.min(max,options.limit());
         Access access;
         if (config.maintenance() || data!=null && data.maintenance()) access=Access.MAINTENANCE;
         else if (status==Reach.OFFLINE) access=Access.OFFLINE;
         else if (ping==null) access=Access.PENDING;
         else if (policy==Policy.REQUIRED && data==null) access=Access.REQUIRED;
         else if (metrics!=null && metrics.whitelist()) access=Access.WHITELIST;
-        else if (ping.max()>=0 && ping.online()>=ping.max()) access=Access.FULL;
+        else if (max!=null && online!=null && online>=max) access=Access.FULL;
         else access=Access.READY;
         return new Entry(config.id(),config.name(),config.group(),config.icon(),config.description(),status,state,
-                access,ping==null || ping.online()<0?null:ping.online(),ping==null || ping.max()<0?null:ping.max(),
+                access,online,max,
                 ping==null?null:ping.version(),ping==null?null:ping.motd(),ping==null?null:ping.latency(),
                 pingAt,data==null?0:data.time(),metrics);
     }
