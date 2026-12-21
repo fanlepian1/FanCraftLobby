@@ -4,7 +4,7 @@ import {resolve,join} from 'node:path';
 import {createServer} from 'node:net';
 import {setTimeout as sleep} from 'node:timers/promises';
 import assert from 'node:assert/strict';
-const release='0.18.0';
+const release='1.0.0';
 const dist=resolve('build/distributions'),jar=dist+'/FanCraftLobby-'+release+'.jar';
 mkdirSync('cache/ops17',{recursive:true});
 const cwd=mkdtempSync(resolve('cache/ops17/check-'));
@@ -83,6 +83,8 @@ try{
   write(permissions,base);
   await command('reload changed',/RELOAD OK scope=changed changed=\[permissions\]/);
   await server.wait(/PUBLISHED \[permissions\]/);
+  // Keep the permission assertion independent of the default 150 ms command cooldown.
+  await sleep(250);
   client.send('act 0 fcl ops check');
   await waitAudit(/op=check result=denied/);
   await command('reload rollback',/memory-only/);

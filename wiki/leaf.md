@@ -11,8 +11,8 @@
 5. 运行 `--check`、`--world-check`，然后用 `--local` 核对菜单、出生高度、可站立位置、跳板和碰撞。完成测试后再配置 Velocity。
 
 ```sh
-java -jar FanCraftLobby-0.18.0.jar --init
-java -jar FanCraftLobby-0.18.0.jar --leaf-import "/srv/leaf-copy/plugins"
+java -jar FanCraftLobby-1.0.0.jar --init
+java -jar FanCraftLobby-1.0.0.jar --leaf-import "/srv/leaf-copy/plugins"
 ```
 
 ## 当前可提取的结构

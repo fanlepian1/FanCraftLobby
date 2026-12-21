@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 const home=fileURLToPath(new URL('.',import.meta.url));
 const packaged=existsSync(join(home,'load.jar'));
 const dist=packaged?resolve(home,'../../lobby'):resolve('build/distributions');
-export const jar=join(dist,'FanCraftLobby-0.18.0.jar');
+export const jar=join(dist,'FanCraftLobby-1.0.0.jar');
 export const client=packaged?join(home,'load.jar'):resolve('build/poc/lib/load.jar');
 export const cp=client+delimiter+jar;
 export const java=process.env.JAVA_HOME?join(process.env.JAVA_HOME,'bin','java'):'java';
@@ -96,7 +96,7 @@ export function stage(env,map,spawn=[8.5,65,8.5],full=true) {
 }
 export function official(env) {
   for (const id of ['GSit','IP2Region']) {
-    const file='FCL-'+id+'-0.18.0.jar';
+    const file='FCL-'+id+'-1.0.0.jar';
     copyFileSync(join(dist,packaged?'extensions':'',file),env.path('extensions/'+file));
   }
   const xdb=resolve('cache/features/test.xdb');

@@ -1,6 +1,6 @@
 # FanCraftLobby 服主配置 Wiki
 
-适用于 **0.18.0 Dev**。第一次使用先按 [README 开服](../README.md)，生成配置再对照本手册。所有大厅路径均从 **实际启动 JAR 的目录** 算起。压缩包中还有源码参考文件，修改它们不会改变运行中的大厅。
+适用于 **1.0.0**。第一次使用先按 [README 开服](../README.md)，生成配置再对照本手册。所有大厅路径均从 **实际启动 JAR 的目录** 算起。压缩包中还有源码参考文件，修改它们不会改变运行中的大厅。
 
 ## 第一次动手
 
@@ -13,6 +13,8 @@ fcl reload messages
 ```
 
 看到 `RELOAD OK` 后退出并重新进入大厅。使用默认欢迎动作时就会看到新消息。若没有变化，查看 [欢迎语排查](operations.md)。控制台命令不加斜杠，游戏内命令加 `/`。
+
+已有群组服可先阅读 [Debian 与 MCSManager 开服](debian.md)，了解如何使用独立端口验证新大厅。
 
 ## 按文件查配置
 
@@ -31,7 +33,7 @@ fcl reload messages
 | 转发、选服、维护、等待服、节点令牌 | 代理的 `velocity.toml`、`plugins/fancraft/servers.yml` 和各进程的环境变量 | [跨服部署](velocity.md) |
 | 坐姿、地域查询、扩展信任 | `extensions/FCL-GSit/config.yml`、`extensions/FCL-IP2Region/config.yml` | [扩展管理](extensions.md) |
 | 迁移 Leaf 的出生点、NPC、菜单、跳板和时区 | `data/imports/` 下的只读迁移结果 | [Leaf 迁移](leaf.md) |
-| 编译自定义扩展、订阅事件、查询服务 | 开发包的 `sdk/template/` | [开发教程](sdk.md) |
+| 编译自定义扩展、订阅事件、查询服务 | 发布包的 `sdk/template/` | [开发教程](sdk.md) |
 | 50 人压测、长刻排查与上线检查 | `fcl timings`、`sdk/acceptance/` | [性能与验收](performance.md) |
 | 备份、回退、排错、升级、内存测试 | `data/`、`logs/`、`cache/` 和控制台 | [运维手册](operations.md) |
 

@@ -9,7 +9,7 @@ import assert from 'node:assert/strict';
 const root=resolve('cache/fabric'), dist=resolve('build/distributions');
 const eula=readFileSync('cache/network/fabric/eula.txt','utf8');
 assert.match(eula,/^eula=true\s*$/m);
-const jar=join(dist,'FanCraftBridge-Fabric-0.18.0.jar'), host=join(dist,'FanCraftLobby-0.18.0.jar');
+const jar=join(dist,'FanCraftBridge-Fabric-1.0.0.jar'), host=join(dist,'FanCraftLobby-1.0.0.jar');
 const hash=file=>createHash('sha256').update(readFileSync(file)).digest('hex');
 const sha=hash(jar);
 const matrix=JSON.parse(readFileSync(new URL('./versions.json',import.meta.url)));

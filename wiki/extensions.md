@@ -2,13 +2,13 @@
 
 # 可选扩展
 
-开发包的 `lobby/extensions/` 默认包含两个官方扩展。只用独立大厅 JAR 时，按需从同版本开发包复制。**先停服，再增加、升级或移出扩展 JAR**。每个扩展只保留一个版本，配置目录可以保留。大厅不能加载 Paper 插件或 Fabric 模组。
+发布包的 `lobby/extensions/` 默认包含两个官方扩展。只用独立大厅 JAR 时，按需从同版本发布包复制。**先停服，再增加、升级或移出扩展 JAR**。每个扩展只保留一个版本，配置目录可以保留。大厅不能加载 Paper 插件或 Fabric 模组。
 
 启动大厅后检查扩展加载日志和 `fcl diagnostics`。每个扩展的数据放在自己的子目录。只运行 `--init` 时可能还没有生成扩展配置，先正常启动一次再 `stop`。
 
 ## 坐姿与骑乘
 
-`FCL-GSit-0.18.0.jar` 读取 `extensions/FCL-GSit/config.yml`。以下为完整示例，默认需要对方同意才能叠坐。
+`FCL-GSit-1.0.0.jar` 读取 `extensions/FCL-GSit/config.yml`。以下为完整示例，默认需要对方同意才能叠坐。
 
 ```yaml
 sit: true
@@ -35,7 +35,7 @@ request-seconds: 15
 
 ## IP 地域查询
 
-`FCL-IP2Region-0.18.0.jar` 读取 `extensions/FCL-IP2Region/config.yml`。建议使用以下完整配置。
+`FCL-IP2Region-1.0.0.jar` 读取 `extensions/FCL-IP2Region/config.yml`。建议使用以下完整配置。
 
 ```yaml
 public-country: true
@@ -45,7 +45,7 @@ cache-entries: 0
 cache-seconds: 300
 ```
 
-1. 自备有权使用的 IPv4 XDB，放到 `extensions/FCL-IP2Region/ip2region_v4.xdb`。开发包不含数据库。
+1. 自备有权使用的 IPv4 XDB，放到 `extensions/FCL-IP2Region/ip2region_v4.xdb`。发布包不含数据库。
 2. 启动后用 `fcl diagnostics` 检查 `xdb=ready`。只替换 XDB 文件时执行 `fcl reload` 触发异步重读。retained 表示更新失败但仍沿用旧库，unavailable 表示无可用库。
 3. 给需要查询的管理人员精确授予 `fcl.ipinfo`，在游戏内输入 `/ipinfo 玩家名`。本机回环或数据库无记录时得到未知值属于正常情况。不要用 IP 地域判断玩家身份。
 
@@ -57,4 +57,4 @@ cache-seconds: 300
 
 ## 第三方扩展
 
-检查来源与版本后，将扩展描述文件 `fclextension.yml` 中的名称加入 `configs/security.yml` 的 trusted-extensions 列表，例如 `trusted-extensions: [Greeter]`。这里填写扩展名，不填文件名。最多 16 个第三方名称，FCL- 前缀为官方保留。白名单不能隔离恶意代码，只安装可信扩展。开发包提供 sdk 和示例，见 [SDK 开发教程](sdk.md)和[历史接口说明](../docs/25-第七阶段运维与扩展.md)。
+检查来源与版本后，将扩展描述文件 `fclextension.yml` 中的名称加入 `configs/security.yml` 的 trusted-extensions 列表，例如 `trusted-extensions: [Greeter]`。这里填写扩展名，不填文件名。最多 16 个第三方名称，FCL- 前缀为官方保留。白名单不能隔离恶意代码，只安装可信扩展。发布包提供 sdk 和示例，见 [SDK 开发教程](sdk.md)和[历史接口说明](../docs/25-第七阶段运维与扩展.md)。

@@ -2,11 +2,11 @@
 
 # 开发第一个扩展
 
-开发包的 `sdk/template/` 是一个独立 Java 25 项目。示例 WelcomeStats 统计本次启动以来的进厅次数，提供 `/welcomestats` 和 `joins` 服务。下载源码时模板位于 `works/ops17/template/`。
+发布包的 `sdk/template/` 是一个独立 Java 25 项目。示例 WelcomeStats 统计本次启动以来的进厅次数，提供 `/welcomestats` 和 `joins` 服务。下载源码时模板位于 `works/ops17/template/`。
 
 ## 1. 编译和试用
 
-先安装 JDK 25 和 Gradle 9。直接在解压后的开发包根目录运行以下命令。模板只编译引用同包大厅 JAR，包含 FCL API 和匹配的 Minestom。无需下载游戏库或把宿主打进扩展。
+先安装 JDK 25 和 Gradle 9。直接在解压后的发布包根目录运行以下命令。模板只编译引用同包大厅 JAR，包含 FCL API 和匹配的 Minestom。无需下载游戏库或把宿主打进扩展。
 
 ```sh
 gradle -p sdk/template --offline clean build
@@ -16,7 +16,7 @@ gradle -p sdk/template --offline clean build
 
 ```sh
 ./gradlew assemble
-./gradlew -p works/ops17/template --offline build "-PfclHost=$PWD/build/distributions/FanCraftLobby-0.18.0.jar"
+./gradlew -p works/ops17/template --offline build "-PfclHost=$PWD/build/distributions/FanCraftLobby-1.0.0.jar"
 ```
 
 Windows PowerShell 使用 `.\gradlew.bat`。将模板的 `build/libs/WelcomeStats-1.0.0.jar` 复制到单独测试大厅的 `extensions/`。在已初始化的测试目录内做以下操作。

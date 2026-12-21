@@ -1,6 +1,6 @@
 # 性能排查与发布前验收
 
-[Wiki 首页](README.md) · [运维与回退](operations.md) · [本版实测](../docs/37-性能优化与发布验收.md)
+[Wiki 首页](README.md) · [运维与回退](operations.md) · [本版实测](../docs/38-正式发布与部署验收.md)
 
 ## 玩家反馈卡顿时
 
@@ -27,7 +27,7 @@ fcl diagnostics
 
 ## 复现 50 人动态场景
 
-使用 JDK 25 和 Node.js 24。在开发包解压根目录操作。使用源码时先构建并执行 Gradle 的 `stage` 任务。下面的 Node.js 脚本都在 `works/acceptance/`，Java 分析器在 `works/perf18/Hotspots.java`。测试在当前目录的 `cache/acceptance/trial-*` 下启动隔离实例。避免与正式服或其他压测争抢 CPU。
+使用 JDK 25 和 Node.js 24。在发布包解压根目录操作。使用源码时先构建并执行 Gradle 的 `stage` 任务。下面的 Node.js 脚本都在 `works/acceptance/`，Java 分析器在 `works/perf18/Hotspots.java`。测试在当前目录的 `cache/acceptance/trial-*` 下启动隔离实例。避免与正式服或其他压测争抢 CPU。
 
 1. 执行第一轮，记下首行打印的实际目录。
 2. 用第一轮的 `worlds/candidate` 作为第二轮地图。将下面的 `trial-ONE`、`trial-TWO` 替换为实际目录名，等上一轮退出后再运行下一条命令。
