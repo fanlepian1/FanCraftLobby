@@ -17,6 +17,7 @@ const read=name=>readFileSync(join(cwd,name),'utf8');
 const sha=path=>createHash('sha256').update(readFileSync(join(cwd,path))).digest('hex');
 const names=run('jar','tf',zip).trim().split(/\r?\n/);
 for(const path of names){
+  assert(!/^(docs|wiki)\//i.test(path),'Local documentation in release ZIP: '+path);
   assert(!/^[A-Za-z]:|^\/|\\|(?:^|\/)\.\.(?:\/|$)|\.(?:db|sqlite|jfr|hprof|log|xdb|secret|pem|key)$/i.test(path),path);
 }
 assert.equal(new Set(names).size,names.length);
@@ -30,8 +31,7 @@ for(const line of read('SHA256.txt').trim().split(/\r?\n/)){
 }
 assert.equal(entries.size,stable?25:24);
 for(const path of names.filter(p=>p.endsWith('.jar'))) assert(entries.has(path),path);
-const pages=['README.md',stable?'docs/38-正式发布与部署验收.md':'docs/37-性能优化与发布验收.md',
-  ...readdirSync(join(cwd,'wiki')).filter(f=>f.endsWith('.md')).map(f=>'wiki/'+f)];
+const pages=['README.md','sdk/template/README.md'];
 for(const page of pages){
   for(const [,target] of read(page).matchAll(/\]\(([^)]+)\)/g)){
     const file=target.split('#')[0];
@@ -46,7 +46,7 @@ if(latest){
   assert(read('README.md').includes('v'+version));
   run('javac','-proc:none','-classpath',host,'-d','check-map','sdk/acceptance/UpgradeMap.java');
 }else if(stable){
-  const data=JSON.parse(read('docs/results/debian-'+version+'.json'));
+  const data=JSON.parse(readFileSync('docs/results/debian-'+version+'.json','utf8'));
   assert.equal(sha(host),data.jarSHA256,'host changed since benchmark');
   assert.equal(sha('sdk/acceptance/load.jar'),data.clientSHA256,'load client changed');
   assert(data.localPassed && data.runs.length>=3 && data.runs.some(r=>r.seconds>=1800));
@@ -55,9 +55,9 @@ if(latest){
     && !r.badSamples && !r.peakPressure);
   run('javac','-proc:none','-classpath',host,'-d','check-map','sdk/acceptance/UpgradeMap.java');
 }else{
-  const reports=['','-repeat','-180s'].map(s=>'docs/results/performance-'+version+s+'.json');
+  const reports=['','-repeat','-180s'].map(s=>resolve('docs/results/performance-'+version+s+'.json'));
   for(const file of reports){
-    const report=JSON.parse(read(file));
+    const report=JSON.parse(readFileSync(file,'utf8'));
     assert.equal(sha(host),report.meta.jarSHA256,'host changed since benchmark');
     assert.equal(sha('sdk/acceptance/load.jar'),report.meta.clientSHA256,'load client changed');
     assert(report.localBudget.passed);
@@ -65,7 +65,7 @@ if(latest){
   run(process.execPath,'sdk/acceptance/gate.mjs',...reports.slice(0,2));
 }
 if(!latest){
-  const fabric=JSON.parse(read('docs/results/fabric-'+version+'.json'));
+  const fabric=JSON.parse(readFileSync('docs/results/fabric-'+version+'.json','utf8'));
   assert.equal(sha('fabric/mods/'+fabric.artifact),fabric.sha256);
   assert.equal(fabric.checks.length,25);
 }
@@ -75,7 +75,6 @@ for(const args of [['--init'],['--check'],['--doctor','--local'],['--world-check
   execFileSync('java',['-jar',host.slice(6),...args],{cwd:join(cwd,'lobby'),windowsHide:true,timeout:120000});
 }
 if(latest){
-  const reference=read('wiki/reference.md').replaceAll('\r','');
   const defaults=new Map();
   for(const file of readdirSync(join(cwd,'lobby'),{recursive:true})){
     const path=file.replaceAll('\\','/');
@@ -95,12 +94,17 @@ if(latest){
   defaults.set('SDK · '+template+'fclextension.yml',read(template+'fclextension.yml'));
   defaults.set('extensions/WelcomeStats/config.yml',read(template+'config.yml'));
   defaults.set('extensions/Greeter/config.yml',read('sdk/example/config.yml'));
-  const sections=reference.split('\n## ');
+  assert.equal(defaults.size,33);
+  const sections=existsSync('wiki/reference.md')
+    ? readFileSync('wiki/reference.md','utf8').replaceAll('\r','').split('\n## ')
+    : null;
   for(const [path,value] of defaults){
+    assert(value.trim(),path+' is empty');
+    if(!sections) continue;
     const section=sections.find(part=>part.includes('\n`'+path+'`'));
     const example=section?.match(/```yaml\n([\s\S]*?)\n```/)?.[1];
     assert.equal(example,value.replaceAll('\r','').trim(),'wiki/reference.md -> '+path);
   }
-  console.log('PASS',defaults.size,'documented configuration files');
+  console.log('PASS',defaults.size,'configuration files',sections?'and local Wiki examples':'(no local Wiki)');
 }
 console.log('PASS release ZIP,',entries.size,'checksums, links, SDK, CLI and acceptance tests');

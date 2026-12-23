@@ -53,7 +53,6 @@ jobs:
           node works/perf18/verify.mjs --current
           mkdir out
           cp "build/distributions/FanCraftLobby-$VERSION.jar" "build/distributions/FanCraftLobby-$VERSION.zip" build/distributions/SHA256SUMS.txt out/
-          if [[ -f "docs/releases/v$VERSION.md" ]]; then cp "docs/releases/v$VERSION.md" out/RELEASE.md; fi
           cd out
           sha256sum -c SHA256SUMS.txt
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -98,9 +97,7 @@ jobs:
             echo "::error::$tag already exists. Bump the version before publishing."
             exit 1
           fi
-          notes=(--generate-notes)
-          if [[ -f RELEASE.md ]]; then notes=(--notes-file RELEASE.md); fi
-          gh release create "$tag" --target "$GITHUB_SHA" --draft --title "FanCraftLobby $tag" "${notes[@]}" \
+          gh release create "$tag" --target "$GITHUB_SHA" --draft --title "FanCraftLobby $tag" --generate-notes \
             "FanCraftLobby-$VERSION.zip" "FanCraftLobby-$VERSION.jar" SHA256SUMS.txt
           for file in "FanCraftLobby-$VERSION.zip" "FanCraftLobby-$VERSION.jar" SHA256SUMS.txt; do
             actual=$(gh release view "$tag" --json assets --jq ".assets[] | select(.name==\"$file\") | .digest")
