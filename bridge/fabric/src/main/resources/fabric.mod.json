@@ -1,6 +1,7 @@
 {
   "schemaVersion": 1, "id": "fancraft_bridge", "version": "1.0.1",
   "name": "FanCraftBridge", "environment": "server",
+  "license": "MIT",
   "entrypoints": {"server": ["cn.fancraft.fabric.FabricBridge"]},
   "depends": {
     "fabricloader": ">=0.18.4",

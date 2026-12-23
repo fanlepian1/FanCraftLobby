@@ -2,6 +2,17 @@ plugins { base }
 
 group = "cn.fancraft"
 version = "1.0.1"
+
+// Use a distinct name so bundled dependencies keep their own license files.
+subprojects {
+    tasks.withType<Jar>().configureEach {
+        from(rootProject.file("LICENSE")) {
+            into("META-INF")
+            rename { "LICENSE-FanCraftLobby" }
+        }
+    }
+}
+
 val adapters = listOf(project(":velocity"), project(":bridge:paper"), project(":bridge:fabric"))
 val protocol = project(":common:protocol")
 val official = listOf(project(":extensions:gsit"),project(":extensions:ip2region"))
@@ -142,6 +153,7 @@ val stage = tasks.register<Sync>("stage") {
 }
 
 tasks.register<Zip>("bundle") {
+    from("LICENSE")
     archiveFileName.set("FanCraftLobby-poc-0.1.0.zip")
     destinationDirectory.set(layout.buildDirectory.dir("distributions"))
     from(stage) { into("build/poc/lib") }

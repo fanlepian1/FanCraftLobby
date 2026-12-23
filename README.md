@@ -132,6 +132,10 @@ node works/perf18/verify.mjs --current
 **改坏了配置怎么办？**
 先 `fcl config check` 看报错；改前可用 `fcl config backup` 留快照，出问题用 `fcl config restore <备份ID>` 恢复，已发布但未重启时可用 `fcl reload rollback` 切回上一版。
 
+## 开源许可
+
+FanCraftLobby 的原创代码采用 [MIT 许可证](LICENSE)。使用、修改和分发时，请保留版权声明和许可文本。第三方依赖及工具各自遵循原有许可证。
+
 ## 特别鸣谢
 
 感谢 [LeafMC](https://github.com/Winds-Studio/Leaf) 团队及贡献者维护 Leaf。我们最早在 Leaf 上运行大厅，积累的插件配置、地图迁移和开服经验帮助确定了 FanCraftLobby 的功能方向。也感谢 [Minestom](https://github.com/Minestom/Minestom) 提供服务端开发框架。

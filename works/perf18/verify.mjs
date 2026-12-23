@@ -22,6 +22,7 @@ for(const path of names){
 }
 assert.equal(new Set(names).size,names.length);
 run('jar','xf',zip);
+assert.equal(read('LICENSE'),readFileSync('LICENSE','utf8'),'Release license differs from repository');
 const entries=new Set();
 for(const line of read('SHA256.txt').trim().split(/\r?\n/)){
   const [hash,path]=line.split('  ');

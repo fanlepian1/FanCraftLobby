@@ -35,6 +35,7 @@ for(const [name,folder] of Object.entries({
   const source=join(folder==='sdk'?'lobby/api/build/libs':out,file);
   const dest=folder+'/'+file;
   const content=execFileSync('jar',['tf',source],{encoding:'utf8',maxBuffer:8388608}).split(/\r?\n/);
+  if(latest) assert(content.includes('META-INF/LICENSE-FanCraftLobby'),file+' missing project license');
   const forbidden=/^(org\/bukkit|net\/fabricmc|com\/velocitypowered|org\/junit|cn\/fancraft\/bench)\/|\.(db|secret|xdb|hprof)$/;
   assert.ok(!content.some(n=>forbidden.test(n)),name);
   if(name==='FanCraftLobby') assert.ok(!content.some(n=>/^(cn\/fancraft\/(gsit|ip2region)|org\/lionsoul)\//.test(n)));
@@ -69,6 +70,7 @@ if(v17){
   }
 }
 writeFileSync(join(staging,'SHA256.txt'),results.join('\n')+'\n');
+copyFileSync('LICENSE',join(staging,'LICENSE'));
 for(const name of ['velocity/src/main/resources/servers.yml','lobby/bootstrap/src/main/resources/hub']){
   mkdirSync(dirname(join(staging,name)),{recursive:true});
   cpSync(name,join(staging,name),{recursive:true});
