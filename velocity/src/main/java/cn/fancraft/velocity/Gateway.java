@@ -1,5 +1,6 @@
 package cn.fancraft.velocity;
 
+import java.net.BindException;
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
@@ -16,6 +17,8 @@ final class Gateway extends WebSocketServer {
     private Catalog config;
     private final ProxyServer proxy;
     private final Logger log;
+    private volatile boolean started;
+    private volatile long bindFailedAt = Long.MIN_VALUE;
     private final Map<String,Peer> peers=new HashMap<>();
     private record Receipt(long time,Result result) {}
     private final ArrayDeque<Receipt> receipts=new ArrayDeque<>();
@@ -31,6 +34,8 @@ final class Gateway extends WebSocketServer {
         this.config=config;
         this.proxy=proxy;
         this.log=log;
+        // A fast Linux restart can leave the previous lobby connection in TIME_WAIT.
+        if (System.getProperty("os.name").equals("Linux")) setReuseAddr(true);
         setConnectionLostTimeout(15);
     }
     @Override public synchronized void onOpen(WebSocket socket,ClientHandshake h) {
@@ -85,8 +90,18 @@ final class Gateway extends WebSocketServer {
             log.warn("CONTROL disconnected {}",peer.node.config.id());
         }
     }
-    @Override public void onStart() { log.info("CONTROL ready 127.0.0.1:{}",getPort()); }
-    @Override public void onError(WebSocket socket,Exception error) { log.warn("CONTROL error {}",error.getClass().getSimpleName()); }
+    @Override public void onStart() {
+        started=true;
+        log.info("CONTROL ready 127.0.0.1:{}",getPort());
+    }
+    @Override public void onError(WebSocket socket,Exception error) {
+        if (!started && socket==null && error instanceof BindException) bindFailedAt=System.nanoTime();
+        log.warn("CONTROL error {}",error.getClass().getSimpleName());
+    }
+    boolean retryDue(long nowNanos) {
+        long failed=bindFailedAt;
+        return !started && failed!=Long.MIN_VALUE && nowNanos-failed>=5_000_000_000L;
+    }
     synchronized boolean valid(String key,UUID generation) {
         Peer p=peers.get(key);
         return current(p) && p.received>0 && p.generation.equals(generation) && fresh(p.seen,System.currentTimeMillis(),TTL);

@@ -40,7 +40,8 @@ public final class FanCraftVelocity {
     private final Map<Player,Set<String>> tried=new ConcurrentHashMap<>();
     private final Set<Player> moving=ConcurrentHashMap.newKeySet();
     private volatile Catalog config;
-    private Gateway gateway;
+    private volatile Gateway gateway;
+    private boolean stopping;
     private record Wait(long start,BossBar bar) {}
     @Inject public FanCraftVelocity(ProxyServer proxy,Logger log,@DataDirectory Path path) {
         this.proxy=proxy;
@@ -52,7 +53,7 @@ public final class FanCraftVelocity {
         protocol=ClientProtocol.detect(proxy,log);
         gateway=new Gateway(catalog,proxy,log);
         config=catalog;
-        social=new NetworkSocial(proxy,gateway,()->config,this::accept);
+        social=new NetworkSocial(proxy,()->gateway,()->config,this::accept);
         proxy.getChannelRegistrar().register(CHANNEL_ID);
         proxy.getChannelRegistrar().register(CHAT_ID,GROUP_ID,SOCIAL_ID);
         gateway.start();
@@ -109,8 +110,16 @@ public final class FanCraftVelocity {
             log.warn("NETWORK {} rejected ({})",action,invalid.getClass().getSimpleName());
         }
     }
-    @Subscribe public void stop(ProxyShutdownEvent event) throws InterruptedException {
+    @Subscribe public synchronized void stop(ProxyShutdownEvent event) throws InterruptedException {
+        stopping=true;
         if (gateway!=null) gateway.stop(1500);
+    }
+    private synchronized void retryBind() {
+        if (stopping || !gateway.retryDue(System.nanoTime())) return;
+        // Java-WebSocket shuts down its selector on bind failure. It cannot be restarted.
+        log.warn("CONTROL retrying 127.0.0.1:{}",config.port());
+        gateway=new Gateway(config,proxy,log);
+        gateway.start();
     }
     private static String name(RegisteredServer s) { return s.getServerInfo().getName(); }
     private static long now() { return System.currentTimeMillis(); }
@@ -332,6 +341,7 @@ public final class FanCraftVelocity {
                 .whenComplete((result,error) -> moving.remove(p));
     }
     private void tick() {
+        if (gateway.retryDue(System.nanoTime())) retryBind();
         gateway.sweep();
         long time=now();
         seen.values().removeIf(when -> time-when>10000);

@@ -19,11 +19,11 @@ final class NetworkSocial {
     }
     private final Map<Player,Session> sessions=new ConcurrentHashMap<>();
     private final ProxyServer proxy;
-    private final Gateway gateway;
+    private final Supplier<Gateway> gateway;
     private final Supplier<Catalog> config;
     private final BiPredicate<Player,String> accept;
 
-    NetworkSocial(ProxyServer proxy,Gateway gateway,Supplier<Catalog> config,BiPredicate<Player,String> accept) {
+    NetworkSocial(ProxyServer proxy,Supplier<Gateway> gateway,Supplier<Catalog> config,BiPredicate<Player,String> accept) {
         this.proxy=proxy;
         this.gateway=gateway;
         this.config=config;
@@ -44,7 +44,7 @@ final class NetworkSocial {
         try { next=decode(new String(event.getData(),StandardCharsets.UTF_8),Privacy.class); }
         catch (RuntimeException invalid) { return; }
         if (!p.getUniqueId().equals(next.player()) || !fresh(next.time(),System.currentTimeMillis(),5000)
-                || !gateway.valid(id,next.generation())) return;
+                || !gateway.get().valid(id,next.generation())) return;
         var state=sessions.computeIfAbsent(p,k->new Session());
         synchronized(state) {
             if (p.getCurrentServer().orElse(null)!=sc) return;
@@ -64,7 +64,7 @@ final class NetworkSocial {
         var s=session.snapshot;
         if (s==null) return null;
         if (cfg.nodes().get(id).role.equals("lobby") && (sc!=s.source() ||
-                !fresh(s.flags().time(),System.currentTimeMillis(),TTL) || !gateway.valid(id,s.flags().generation()))) return null;
+                !fresh(s.flags().time(),System.currentTimeMillis(),TTL) || !gateway.get().valid(id,s.flags().generation()))) return null;
         return s.flags();
     }
     private boolean ignores(Player p,Privacy flags,UUID other) {
