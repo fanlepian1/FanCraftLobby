@@ -17,6 +17,7 @@ final class PlayerPanel {
     static final Tag<String> ID=Tag.String("fcl:item_id");
     private static final class Window extends Inventory {
         int revision;
+        boolean bindingsChanged;
         final String id;
         final HubPlan.Menu menu;
         Window(String id,HubPlan.Menu menu,Component title,int revision) {
@@ -53,7 +54,7 @@ final class PlayerPanel {
     private InputForm input;
     private long expires,opened,nextRefresh=Long.MAX_VALUE,barRefresh=Long.MAX_VALUE;
     private int revision,page,lastPage;
-    private boolean hook;
+    private boolean hook,unversionedClicks;
     private String query="";
 
     PlayerPanel(Player player,Engine engine,HubPlan hub,Gameplay.User user,Extensions extensions) {
@@ -236,7 +237,7 @@ final class PlayerPanel {
         page=Math.clamp(page,0,lastPage);
         if (page==old && !action.equals("@clear")) return;
         draw(true,true);
-        fire(window,"on-page");
+        if (window!=null) fire(window,"on-page");
     }
     private List<HubPlan.Icon> entries(HubPlan.Pages pages) {
         var result=new ArrayList<HubPlan.Icon>();
@@ -263,7 +264,7 @@ final class PlayerPanel {
             if (page>lastPage) { page=lastPage; full=true; force=true; }
             if (pages.remember() && query.isEmpty()) remembered.put(window.id,page);
         }
-        boolean changed=force;
+        boolean changed=force,bindingsChanged=force;
         // 同一轮绘制内复用重复图标，避免填充 54 格时重复解析占位符。
         Map<String,ItemStack> rendered=null;
         nextRefresh=Long.MAX_VALUE;
@@ -276,6 +277,7 @@ final class PlayerPanel {
             }
             var icon=state(base);
             var prior=visible.get(i);
+            if (prior!=icon) bindingsChanged=true;
             if (!full && icon==prior && due.getOrDefault(i,Long.MAX_VALUE)>now) {
                 nextRefresh=Math.min(nextRefresh,due.getOrDefault(i,Long.MAX_VALUE));
                 continue;
@@ -299,8 +301,20 @@ final class PlayerPanel {
         }
         if (changed && player.getOpenInventory()==window) {
             window.revision=nextRevision();
-            window.update(player);
+            window.bindingsChanged|=bindingsChanged;
+            if (unversionedClicks && window.bindingsChanged) renewWindow();
+            else window.update(player);
         }
+    }
+    // Via 会丢弃部分旧版点击的 stateId。布局变动后以新窗口隔开旧点击，
+    // 不重复执行打开/关闭动作，也不因在线人数或动画帧更新而重开。
+    private void renewWindow() {
+        var old=window;
+        var next=new Window(old.id,old.menu,old.getTitle(),nextRevision());
+        if (next.getWindowId()==old.getWindowId()) next=new Window(old.id,old.menu,old.getTitle(),nextRevision());
+        next.copyContents(old.getItemStacks());
+        window=next;
+        if (!player.openInventory(next)) dispose();
     }
     void refresh() { if (window!=null && input==null) draw(true,false); }
     void pulse() {
@@ -313,7 +327,7 @@ final class PlayerPanel {
                 !permitted(input==null?window.menu:input.menu))) dispose();
         if (window!=null && input==null) {
             draw(false,false);
-            fire(window,"on-tick");
+            if (window!=null) fire(window,"on-tick");
         }
         equip(false);
     }
@@ -371,9 +385,19 @@ final class PlayerPanel {
             default -> null;
         };
     }
-    String select(ClientClickWindowPacket click) {
+    static boolean strippedClick(ClientClickWindowPacket click,boolean proxied) {
+        // ViaVersion ignore-1_20_5-1_21_4-click-items。只读面板从不接受客户端物品。
+        return proxied && click.stateId()==-1 && click.changedSlots().isEmpty()
+                && ItemStack.Hash.AIR.equals(click.clickedItem());
+    }
+    String select(ClientClickWindowPacket click,boolean proxied) {
         if (window==null || window!=player.getOpenInventory() || click.windowId()!=window.getWindowId()
-                || click.stateId()!=window.revision || System.nanoTime()>=expires || !permitted(window.menu)) return null;
+                || System.nanoTime()>=expires || !permitted(window.menu)) return null;
+        if (click.stateId()!=window.revision) {
+            if (!strippedClick(click,proxied)) return null;
+            unversionedClicks=true;
+            if (window.bindingsChanged) { renewWindow(); return null; }
+        }
         String key=key(click.clickType(),click.button());
         if (key==null) return null;
         int slot=click.slot();
@@ -382,8 +406,10 @@ final class PlayerPanel {
             return binding(window.menu.events().get("outside"),window.id+"/outside");
         var icon=visible.get(slot);
         if (icon==null) return null;
+        var current=window;
+        int before=current.revision;
         draw(false,false);
-        if (window.revision!=click.stateId() || visible.get(slot)!=icon) return null;
+        if (window!=current || current.revision!=before || visible.get(slot)!=icon) return null;
         var actions=icon.actions();
         if (!actions.containsKey(key) && key.startsWith("shift-")) key=key.substring(6);
         if (!actions.containsKey(key) && (key.equals("left") || key.equals("right"))) key="click";

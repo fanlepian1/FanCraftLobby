@@ -35,6 +35,20 @@ copyFileSync(dist+'/FanCraftLobby-1.0.1.jar','lobby/server.jar');
 execFileSync('java',['-jar','server.jar','--init'],{cwd:'lobby'});
 write('lobby/configs/network.yml','config-version: 1\nport: '+ports.lobby+'\n');
 write('lobby/config.yml','config-version: 1\nserver-id: lobby\nmax-players: 50\n');
+// A real page change must invalidate the old click even when Via strips stateId.
+const menus='lobby/modules/menu/config.yml';
+write(menus,read(menus).replace(/^  fcl:menu\/servers:[\s\S]*/m,`  fcl:menu/servers:
+    title: Servers
+    rows: 1
+    pages:
+      slots: [0]
+      entries:
+        - {item: fcl:item/survival}
+        - {item: fcl:item/fabric}
+    slots:
+      "1": {item: fcl:item/home, click: "@next"}
+      "2": {item: fcl:item/back, click: fcl:action/back}
+`));
 write('lobby/configs/permissions.yml',`config-version: 1
 administrators: []
 default-permissions: []
@@ -102,12 +116,12 @@ try {
     }
     throw Error('diagnostics missing '+pattern);
   }
-  const tests=process.argv.length>2?process.argv.slice(2):['1.21.11','1.20.1','1.20.4','1.21.1','1.21.8','26.1'];
+  const tests=process.argv.length>2?process.argv.slice(2):['1.21.11','1.20.1','1.20.4','1.21.1','1.21.4','1.21.8','26.1'];
   let errors=0;
   for (const [i,version] of tests.entries()){
     const username='FclVia'+i;
     try {
-      let opened=false,logged=false,issue;
+      let opened=false,logged=false,issue,view;
       client=mc.createClient({username,auth:'offline',version,host:'127.0.0.1',port:ports.proxy});
       client.on('error',err=>issue=err.message);
       client.on('end',reason=>issue??=reason);
@@ -116,6 +130,7 @@ try {
       client.on('position',p=>client.write('teleport_confirm',{teleportId:p.teleportId}));
       client.on('chunk_batch_finished',()=>client.write('chunk_batch_received',{chunksPerTick:12}));
       client.on('open_window',()=>opened=true);
+      client.on('window_items',p=>{if(p.windowId>0) view=p});
       for(let j=0;j<120 && !logged && !issue;j++)await sleep(100);
       assert.ok(logged,String(issue??'no login'));
       await diagnostics(/engineUsers=1 /);
@@ -124,8 +139,29 @@ try {
       await proxy.wait(/protocols=\{\d+=1\}/,4000,start);
       const protocol=Number(proxy.output.slice(start).match(/protocols=\{(\d+)=1\}/)[1]);
       client.chat('/servers');
-      for(let j=0;j<50 && !opened && !issue;j++)await sleep(100);
-      assert.ok(opened,String(issue??'no menu'));
+      for(let j=0;j<50 && (!opened || !view) && !issue;j++)await sleep(100);
+      assert.ok(opened && view,String(issue??'no menu'));
+      if (['1.21.1','1.21.4','1.21.11'].includes(version)) {
+        const legacy=version!=='1.21.11';
+        const click=({windowId,stateId},slot)=>client.write('window_click',{
+          windowId,stateId,slot,mouseButton:0,mode:0,changedSlots:[],cursorItem:legacy?{itemCount:0}:null
+        });
+        const first=view;
+        click(first,1);
+        for(let j=0;j<50 && view.stateId===first.stateId && !issue;j++)await sleep(100);
+        assert.notEqual(view.stateId,first.stateId,'page did not change');
+        assert.equal(view.windowId!==first.windowId,legacy,'unexpected window rotation');
+        const second=view;
+        click(first,2);
+        for(let j=0;j<50 && view===second && !issue;j++)await sleep(100);
+        assert.notEqual(view,second,'no stale click resync');
+        assert.equal(view.windowId,second.windowId,'stale click opened another menu');
+        assert.equal(view.stateId,second.stateId,'stale click changed the page');
+        click(view,2);
+        for(let j=0;j<50 && view.windowId===second.windowId && !issue;j++)await sleep(100);
+        assert.notEqual(view.windowId,second.windowId,'valid back click rejected');
+        console.log('PASS page, stale click, back',version);
+      }
       console.log('PASS menu',version,client.version,protocol);
       assert.equal(client.version,version);
       assert.equal(protocol,createRequire(root+'/package.json')('minecraft-data')(version).version.version,'proxy should report the original protocol');

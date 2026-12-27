@@ -339,7 +339,7 @@ final class Gameplay implements AutoCloseable {
     synchronized void click(Player player,ClientClickWindowPacket packet) {
         var user=current(player);
         if (user==null) return;
-        String group=user.panel.select(packet);
+        String group=user.panel.select(packet,!local);
         if (group==null || user.router.route(new Input(player.getAliveTicks(),"gui:"+group,false))!=Result.HANDLED)
             blocked++;
         else clicks++;
